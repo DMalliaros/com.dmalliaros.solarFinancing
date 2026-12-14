@@ -42,14 +42,14 @@ function LoginForm({
   notice?: string | null;
   onLoggedIn: (user: User) => void;
 }) {
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<ErrorState | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!username.trim() || !password) {
+    if (!email.trim() || !password) {
       return;
     }
 
@@ -58,7 +58,7 @@ function LoginForm({
 
     try {
       const result = await login({
-        username: username.trim(),
+        email: email.trim(),
         password,
       });
       setAccessToken(result.accessToken);
@@ -82,18 +82,19 @@ function LoginForm({
         <div className="card-body">
           <form onSubmit={handleSubmit}>
             <div className="mb-3">
-              <label className="form-label" htmlFor="username">
-                Username
+              <label className="form-label" htmlFor="email">
+                Email
               </label>
               <input
-                autoComplete="username"
+                autoComplete="email"
                 autoFocus
                 className="form-control"
                 disabled={submitting}
-                id="username"
-                maxLength={50}
-                onChange={(event) => setUsername(event.target.value)}
-                value={username}
+                id="email"
+                maxLength={254}
+                onChange={(event) => setEmail(event.target.value)}
+                type="email"
+                value={email}
               />
             </div>
             <div className="mb-3">
@@ -112,7 +113,7 @@ function LoginForm({
             </div>
             <button
               className="btn btn-primary w-100"
-              disabled={submitting || !username.trim() || !password}
+              disabled={submitting || !email.trim() || !password}
               type="submit"
             >
               {submitting ? 'Logging in...' : 'Log in'}
@@ -167,7 +168,7 @@ function ChangePasswordForm({
     <main className="container py-5" style={{ maxWidth: '420px' }}>
       <h1 className="h3 mb-4">Change password</h1>
       <p className="text-muted">
-        {user.username}, you must change your password before continuing.
+        {user.fullName}, you must change your password before continuing.
       </p>
 
       {error && <ErrorAlert error={error} />}
@@ -249,19 +250,15 @@ function ChangePasswordForm({
   );
 }
 
-function HomePage({
-  user,
-  onLogout,
-}: {
-  user: User;
-  onLogout: () => void;
-}) {
+function HomePage({ user, onLogout }: { user: User; onLogout: () => void }) {
   return (
     <main className="container py-5" style={{ maxWidth: '720px' }}>
       <div className="d-flex justify-content-between align-items-center mb-4">
         <h1 className="h3 mb-0">Home</h1>
         <div className="d-flex align-items-center gap-3">
-          <span className="text-muted small">{user.username}</span>
+          <span className="text-muted small">
+            {user.fullName} ({user.email})
+          </span>
           <button
             className="btn btn-outline-secondary btn-sm"
             onClick={onLogout}
@@ -272,7 +269,7 @@ function HomePage({
         </div>
       </div>
 
-      <p className="text-muted">Welcome, {user.username}.</p>
+      <p className="text-muted">Welcome, {user.fullName}.</p>
     </main>
   );
 }

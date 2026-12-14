@@ -9,7 +9,7 @@ export type Role = 'admin' | 'user';
 
 export interface User {
   id: string;
-  username: string;
+  fullName: string;
   email: string;
   role: Role;
   mustChangePassword: boolean;
@@ -18,7 +18,7 @@ export interface User {
 }
 
 export interface LoginInput {
-  username: string;
+  email: string;
   password: string;
 }
 
