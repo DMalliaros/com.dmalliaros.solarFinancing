@@ -113,9 +113,11 @@ Table `quotes` (PostgreSQL, owned by a committed TypeORM migration):
 objects that belong to a quote; there is no independent offer lifecycle or
 query requirement.
 
-Quotes are strictly owner-scoped: every read filters by `owner_id` from the JWT.
-Admins do not get cross-user access. A quote belonging to another user is
-reported as `404` (not `403`) to avoid leaking its existence.
+Quotes are strictly owner-scoped on the user endpoints: every read filters by
+`owner_id` from the JWT, and admins do not get cross-user access there. A quote
+belonging to another user is reported as `404` (not `403`) to avoid leaking its
+existence. Cross-user access is available only through the dedicated admin
+endpoint specified in [`admin-quotes.md`](admin-quotes.md).
 
 In the domain and response contracts `createdAt` and `expiresAt` are `Date`
 values. They are converted to ISO strings only at the persistence boundary;
@@ -217,7 +219,9 @@ backend/src/quotes/
 
 Wiring: `QuotesModule` is registered in `AppModule`; `QuoteEntity` is registered
 in `createDataSourceOptions()`. The module follows the existing
-`controller → service → repository` contract-injection pattern.
+`controller → service → repository` contract-injection pattern. The admin quote
+listing controller and contracts live in the same module and are documented in
+[`admin-quotes.md`](admin-quotes.md).
 
 ### Migrations
 
@@ -237,7 +241,9 @@ Decisions made so far (revisit if product requirements change):
 - **Risk band B:** evaluated whenever band A does not apply and consumption is
   `>= 250`, regardless of `systemSizeKw`.
 - **Offers storage:** JSONB snapshot on `quotes`.
-- **Ownership:** owner-only reads; another user's quote returns `404`.
+- **Ownership:** owner-only reads on user endpoints; another user's quote
+  returns `404`. Admin cross-user reads are specified separately in
+  [`admin-quotes.md`](admin-quotes.md).
 - **Retrieval:** `GET /api/v1/quotes/:id` plus `GET /api/v1/quotes` list.
 - **Notes cleanup:** the notes feature, tests, routes, docs, and template
   `notes` database credentials are removed from the backend.

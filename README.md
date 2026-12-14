@@ -154,7 +154,7 @@ Bcrypt rounds, JWT issuer/audience/TTL, auth provider, and the Swagger default a
 - **Users and roles:** each user has a full name, a unique active email (the unique login identifier and case-insensitive), a bcrypt password hash, and one role: `admin` or `user`. Full names are display names and do not need to be unique.
 - **Registration:** `POST /api/v1/users` is public and accepts `{ fullName, email, password }`. It always creates the account with `role: "user"` and `mustChangePassword: false`, ignores any client-supplied `role`, and returns the same `LoginResponse` as login (`201`, `Cache-Control: no-store`). Admin accounts are not created through the API: bootstrap the first admin with `yarn admin:create`, and promote an existing user to `admin` manually in the database.
 - **Passwords:** bcrypt is a one-way hash; plaintext passwords cannot be retrieved or decrypted. Passwords must be at least 12 characters and at most 72 UTF-8 bytes. No API response returns a password or password hash.
-- **Login:** `POST /api/v1/auth/login` with `{ email, password }` returns a JWT access token (`tokenType: "Bearer"`, `expiresIn`, `user`). Tokens are signed with HS256 and the profile's secret, issuer, audience, and TTL; claims are `sub`, `email`, `fullName`, `role`, and `pwdChangeRequired`.
+- **Login:** `POST /api/v1/auth/login` with `{ email, password }` returns a JWT access token plus the user's type (`tokenType: "Bearer"`, `expiresIn`, `role`, `user`). Tokens are signed with HS256 and the profile's secret, issuer, audience, and TTL; claims are `sub`, `email`, `fullName`, `role`, and `pwdChangeRequired`.
 - **Protected routes:** every route is protected by default. Only `GET /api/v1/health` and `POST /api/v1/auth/login` are `@Public()`. Send `Authorization: Bearer <token>`.
 - **Guards (in order):** `JwtAuthGuard` (`@nestjs/passport` + `passport-jwt` `JwtStrategy`), `RolesGuard` (`@Roles(...)`), and `MustChangePasswordGuard`. Users with `mustChangePassword: true` may only call `GET /api/v1/users/me` and `PUT /api/v1/users/me/password` until they change it and re-login.
 - **Roles:** user administration (`DELETE /api/v1/users/:id`, `POST /api/v1/users/:id/password-reset`) is admin-only. Role changes are manual database operations.
@@ -240,15 +240,16 @@ Stop it with `yarn db:down` (keeps data) or recreate it with `yarn db:reset`, wh
 
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
-| `POST` | `/api/v1/auth/login` | Public | Logs in with `{ email, password }`; returns `{ accessToken, tokenType, expiresIn, user }` with `Cache-Control: no-store` |
+| `POST` | `/api/v1/auth/login` | Public | Logs in with `{ email, password }`; returns `{ accessToken, tokenType, expiresIn, role, user }` with `Cache-Control: no-store` |
 | `GET` | `/api/v1/users/me` | Authenticated | Returns the caller's profile (no password hash) |
 | `PUT` | `/api/v1/users/me/password` | Authenticated | Changes the caller's password (`currentPassword`, `newPassword`); `204` |
-| `POST` | `/api/v1/users` | Public | Registers a plain user with `{ fullName, email, password }` (any `role` is ignored; always `user`); returns `{ accessToken, tokenType, expiresIn, user }` with `201` and `Cache-Control: no-store` |
+| `POST` | `/api/v1/users` | Public | Registers a plain user with `{ fullName, email, password }` (any `role` is ignored; always `user`); returns `{ accessToken, tokenType, expiresIn, role, user }` with `201` and `Cache-Control: no-store` |
 | `DELETE` | `/api/v1/users/:id` | Admin | Soft-deletes a user; `204` |
 | `POST` | `/api/v1/users/:id/password-reset` | Admin | Returns a one-time temporary password; sets `mustChangePassword`; `200` with `Cache-Control: no-store` |
 | `POST` | `/api/v1/quotes` | Authenticated | Creates and stores a financing quote for the caller; body `{ address, monthlyConsumptionKwh, systemSizeKw, downPayment? }`; returns the quote (EUR) with its `id` and 5/10/15-year offers; `201` |
 | `GET` | `/api/v1/quotes` | Authenticated | Returns the caller's quotes, newest-first |
 | `GET` | `/api/v1/quotes/:id` | Authenticated | Returns one of the caller's stored quotes; `404` if missing or owned by another user |
+| `GET` | `/api/v1/quotes/admin` | Admin | Returns the latest 50 quotes across all users, newest-first, each with owner `{ id, fullName, email }`; required `search` query filters by owner name or email (case-insensitive substring; `400` if missing/empty) |
 | `GET` | `/api/v1/health` | Public | Returns `{ "status": "ok" }` |
 
 Example flow:
@@ -310,4 +311,5 @@ yarn --cwd frontend build
 The agreed specifications and phased implementation records live in [`specs/`](specs/):
 
 - [`specs/quotes.md`](specs/quotes.md) — pricing model, data model, API contract, and notes removal.
+- [`specs/admin-quotes.md`](specs/admin-quotes.md) — admin cross-user quote listing, owner filter, and auth role field.
 

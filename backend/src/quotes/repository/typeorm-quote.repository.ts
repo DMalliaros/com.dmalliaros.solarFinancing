@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import type { Quote } from '../domain/quote.js';
+import type {
+  AdminQuote,
+  AdminQuoteListOptions,
+  Quote,
+} from '../domain/quote.js';
 import { QuoteEntity } from './quote.entity.js';
 import type { QuoteRepository } from './quote.repository.js';
 
@@ -26,6 +30,42 @@ export class TypeOrmQuoteRepository implements QuoteRepository {
     return rows.map(toQuote);
   }
 
+  async findAllWithOwner(
+    options: AdminQuoteListOptions,
+  ): Promise<AdminQuote[]> {
+    const query = this.quotes
+      .createQueryBuilder('quote')
+      .innerJoinAndSelect('quote.owner', 'owner')
+      .orderBy('quote.createdAt', 'DESC')
+      .take(options.limit);
+
+    const pattern = `%${escapeLikePattern(options.search.trim())}%`;
+    query.where(
+      "(owner.fullName ILIKE :pattern ESCAPE '\\' OR owner.email ILIKE :pattern ESCAPE '\\')",
+      { pattern },
+    );
+
+    const rows = await query.getMany();
+    return Promise.all(
+      rows.map(async (row) => {
+        const owner = await row.owner;
+        if (!owner) {
+          throw new Error(
+            'Admin quote query returned a quote without an owner',
+          );
+        }
+        return {
+          ...toQuote(row),
+          owner: {
+            id: owner.id,
+            fullName: owner.fullName,
+            email: owner.email,
+          },
+        };
+      }),
+    );
+  }
+
   async save(quote: Quote): Promise<void> {
     await this.quotes.insert({
       id: quote.id,
@@ -44,6 +84,10 @@ export class TypeOrmQuoteRepository implements QuoteRepository {
       expiresAt: quote.expiresAt.toISOString(),
     });
   }
+}
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
 function toQuote(row: QuoteEntity): Quote {

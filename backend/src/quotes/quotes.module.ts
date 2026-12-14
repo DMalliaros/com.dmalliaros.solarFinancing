@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AdminQuotesController } from './controller/admin-quotes.controller.js';
 import { QuotesController } from './controller/quotes.controller.js';
 import { QuoteEntity } from './repository/quote.entity.js';
 import { QuoteRepository } from './repository/quote.repository.js';
@@ -9,7 +10,7 @@ import { QuotesServiceImpl } from './service/quotes.service.impl.js';
 
 @Module({
   imports: [TypeOrmModule.forFeature([QuoteEntity])],
-  controllers: [QuotesController],
+  controllers: [AdminQuotesController, QuotesController],
   providers: [
     TypeOrmQuoteRepository,
     { provide: QuoteRepository, useExisting: TypeOrmQuoteRepository },

@@ -1,5 +1,6 @@
 import 'reflect-metadata';
-import { Column, Entity, PrimaryColumn } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, PrimaryColumn } from 'typeorm';
+import { UserEntity } from '../../users/repository/user.entity.js';
 import type { QuoteOffer, RiskBand } from '../domain/pricing.js';
 
 @Entity({ name: 'quotes' })
@@ -9,6 +10,13 @@ export class QuoteEntity {
 
   @Column({ name: 'owner_id', type: 'uuid' })
   ownerId: string;
+
+  @ManyToOne(() => UserEntity, {
+    lazy: true,
+    createForeignKeyConstraints: false,
+  })
+  @JoinColumn({ name: 'owner_id' })
+  owner?: Promise<UserEntity>;
 
   @Column({ type: 'text' })
   address: string;

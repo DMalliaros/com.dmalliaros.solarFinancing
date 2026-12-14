@@ -11,6 +11,7 @@ import {
 import {
   createQuote,
   QUOTE_LIST_LIMIT,
+  type AdminQuote,
   type CreateQuoteInput,
   type Quote,
 } from '../domain/quote.js';
@@ -50,5 +51,12 @@ export class QuotesServiceImpl implements QuotesService {
 
   async list(ownerId: string): Promise<Quote[]> {
     return this.quotes.findAllByOwner(ownerId, QUOTE_LIST_LIMIT);
+  }
+
+  async listAll(search: string): Promise<AdminQuote[]> {
+    return this.quotes.findAllWithOwner({
+      search,
+      limit: QUOTE_LIST_LIMIT,
+    });
   }
 }
