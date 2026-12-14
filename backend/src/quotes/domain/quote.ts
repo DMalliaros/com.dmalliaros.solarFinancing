@@ -18,7 +18,7 @@ export interface Quote {
   riskBand: RiskBand;
   apr: number;
   offers: QuoteOffer[];
-  createdAt: string;
+  createdAt: Date;
 }
 
 export interface CreateQuoteInput {
@@ -48,6 +48,6 @@ export function createQuote(
     systemSizeKw: input.systemSizeKw,
     downPayment,
     ...pricing,
-    createdAt: now.toISOString(),
+    createdAt: now,
   };
 }

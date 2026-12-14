@@ -39,7 +39,7 @@ export class TypeOrmQuoteRepository implements QuoteRepository {
       riskBand: quote.riskBand,
       apr: quote.apr.toFixed(2),
       offers: quote.offers,
-      createdAt: new Date(quote.createdAt),
+      createdAt: quote.createdAt.toISOString(),
     });
   }
 }
@@ -58,6 +58,6 @@ function toQuote(row: QuoteEntity): Quote {
     riskBand: row.riskBand,
     apr: Number(row.apr),
     offers: row.offers,
-    createdAt: row.createdAt.toISOString(),
+    createdAt: row.createdAt,
   };
 }

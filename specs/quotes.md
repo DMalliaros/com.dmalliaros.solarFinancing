@@ -116,6 +116,10 @@ Quotes are strictly owner-scoped: every read filters by `owner_id` from the JWT.
 Admins do not get cross-user access. A quote belonging to another user is
 reported as `404` (not `403`) to avoid leaking its existence.
 
+In the domain and response contracts `createdAt` is a `Date`. It is converted
+to an ISO string only at the persistence boundary; Nest serializes the `Date`
+to an ISO 8601 string in the HTTP JSON response.
+
 ## 4. API
 
 Base path `/api/v1`, all endpoints require a Bearer access token. Users with a
@@ -167,8 +171,9 @@ Returns the stored quote (`200`) if it exists and belongs to the caller.
 
 ### `GET /api/v1/quotes`
 
-Returns the caller's quotes newest-first (`200`, array). Included for parity
-with the previous feature slice and to support a future quote history UI.
+Returns the caller's quotes newest-first (`200`, array), ordered by the
+database query (`ORDER BY created_at DESC`) rather than in the service layer.
+Included to support a future quote history UI.
 
 ## 5. Backend structure
 

@@ -38,7 +38,6 @@ export class QuotesServiceImpl implements QuotesService {
   }
 
   async list(ownerId: string): Promise<Quote[]> {
-    const quotes = await this.quotes.findAllByOwner(ownerId);
-    return [...quotes].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return this.quotes.findAllByOwner(ownerId);
   }
 }

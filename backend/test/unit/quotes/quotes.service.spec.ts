@@ -19,7 +19,9 @@ class InMemoryQuoteRepository extends QuoteRepository {
   }
 
   async findAllByOwner(ownerId: string): Promise<Quote[]> {
-    return this.quotes.filter((quote) => quote.ownerId === ownerId);
+    return this.quotes
+      .filter((quote) => quote.ownerId === ownerId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
   async save(quote: Quote): Promise<void> {
@@ -43,7 +45,8 @@ describe('QuotesServiceImpl', () => {
 
     expect(quote.ownerId).toBe(OWNER_ID);
     expect(quote.id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(Number.isNaN(Date.parse(quote.createdAt))).toBe(false);
+    expect(quote.createdAt).toBeInstanceOf(Date);
+    expect(quote.createdAt.getTime()).not.toBeNaN();
     expect(quote.offers).toHaveLength(3);
     await expect(service.getForOwner(OWNER_ID, quote.id)).resolves.toEqual(
       quote,
@@ -87,20 +90,20 @@ describe('QuotesServiceImpl', () => {
       riskBand: 'B',
       apr: 8.9,
       offers: [],
-      createdAt: '2026-01-01T00:00:00.000Z',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
     };
     const newer: Quote = {
       ...older,
       id: '00000000-0000-4000-8000-000000000011',
       address: 'Newer',
-      createdAt: '2026-01-02T00:00:00.000Z',
+      createdAt: new Date('2026-01-02T00:00:00.000Z'),
     };
     const other: Quote = {
       ...older,
       id: '00000000-0000-4000-8000-000000000012',
       ownerId: OTHER_OWNER_ID,
       address: 'Other',
-      createdAt: '2026-01-03T00:00:00.000Z',
+      createdAt: new Date('2026-01-03T00:00:00.000Z'),
     };
     await repository.save(older);
     await repository.save(newer);

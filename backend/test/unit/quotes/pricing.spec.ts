@@ -139,7 +139,7 @@ describe('quote pricing', () => {
     expect(quote.systemPrice).toBe(4800);
     expect(quote.principal).toBe(4800);
     expect(quote.riskBand).toBe('A');
-    expect(quote.createdAt).toBe('2026-12-14T10:00:00.000Z');
+    expect(quote.createdAt).toBe(now);
     expect(quote.offers).toHaveLength(3);
   });
 });

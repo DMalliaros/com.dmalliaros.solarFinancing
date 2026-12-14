@@ -89,8 +89,9 @@ export class QuoteResponse {
     description: 'The date and time when the quote was created',
     example: '2026-12-14T00:00:00.000Z',
     format: 'date-time',
+    type: Date,
   })
-  createdAt!: string;
+  createdAt!: Date;
 
   static from(quote: Quote): QuoteResponse {
     const response = new QuoteResponse();
