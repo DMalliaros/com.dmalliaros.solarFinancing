@@ -27,7 +27,7 @@ Query parameters:
 
 | Parameter | Type | Rules |
 | --- | --- | --- |
-| `search` | string, optional | Trimmed, max 254 characters; case-insensitive substring match against the quote owner's `fullName` or `email`. Empty or missing means no filter. SQL `LIKE` wildcards (`%`, `_`) in the term are matched literally. A non-string or repeated `search` parameter returns `400`. |
+| `search` | string, required | Trimmed, non-empty, max 254 characters; case-insensitive substring match against the quote owner's `fullName` or `email`. SQL `LIKE` wildcards (`%`, `_`) in the term are matched literally. Missing, empty/whitespace-only, non-string, repeated, or over-length `search` returns `400`. |
 
 Response `200`:
 
@@ -62,14 +62,14 @@ Response `200`:
 }
 ```
 
-- Results include quotes from all users, newest-first, limited to the latest 50
-  quotes after applying the optional `search` filter.
+- `search` is mandatory: every request must filter by owner name or email.
+- Results are newest-first, limited to the latest 50 quotes matching `search`.
 - Each item is a normal quote response extended with `owner: { id, fullName,
   email }`. Password hashes and other user secrets are never returned.
 - Quotes are joined to the `users` table on `owner_id`, so quotes owned by
   soft-deleted users remain visible with their owner's name and email.
-- Errors: `400` invalid query parameters, `401` missing/invalid token, `403`
-  non-admin role or password change required.
+- Errors: `400` missing/invalid query parameters, `401` missing/invalid token,
+  `403` non-admin role or password change required.
 
 Route ordering: the static `quotes/admin` route is registered before the
 `quotes/:id` route so `admin` is never parsed as a quote UUID.
@@ -124,11 +124,11 @@ backend/src/quotes/
 
 - `AdminQuotesController` is class-level `@Roles(Role.Admin)`; global guards
   enforce authentication, role, and forced password change.
-- `QuotesService.listAll(search?)` passes `{ search, limit: QUOTE_LIST_LIMIT }`
+- `QuotesService.listAll(search)` passes `{ search, limit: QUOTE_LIST_LIMIT }`
   to `QuoteRepository.findAllWithOwner`.
-- The TypeORM repository joins `quotes.owner` (`users`) and filters with
+- The TypeORM repository joins `quotes.owner` (`users`) and always filters with
   `owner.fullName ILIKE :pattern OR owner.email ILIKE :pattern` after escaping
-  `\`, `%`, and `_` in the search term.
+  `\`, `%`, and `_` in the trimmed search term.
 - No database migration is required.
 - `LoginResponse` (`backend/src/auth/contracts/login.response.ts`) adds the
   top-level `role` field; the frontend `LoginResponse` type in
@@ -144,7 +144,7 @@ Decisions made so far:
   read.
 - **Response:** latest 50 quotes newest-first with `owner` info, matching the
   existing list envelope `{ results: [...] }`.
-- **Filter:** single optional `search` parameter matched case-insensitively
+- **Filter:** required `search` query parameter matched case-insensitively
   against owner name or email, with literal wildcard matching.
 - **Auth role:** login and registration return `role` at the top level and in
   `user.role`.
@@ -152,6 +152,6 @@ Decisions made so far:
 Open questions for later:
 
 - Should the admin view include pagination or a higher/unbounded limit instead
-  of the latest 50 quotes?
+  of the latest 50 matching quotes?
 - Should `search` also match the quote id or address?
 - Should soft-deleted owners' quotes be hidden from the admin list?
