@@ -22,6 +22,21 @@ export interface Quote {
   expiresAt: Date;
 }
 
+export interface QuoteOwner {
+  id: string;
+  fullName: string;
+  email: string;
+}
+
+export interface AdminQuote extends Quote {
+  owner: QuoteOwner;
+}
+
+export interface AdminQuoteListOptions {
+  search?: string;
+  limit: number;
+}
+
 export interface CreateQuoteInput {
   address: string;
   monthlyConsumptionKwh: number;
