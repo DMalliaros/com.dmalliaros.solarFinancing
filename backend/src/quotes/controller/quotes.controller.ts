@@ -20,7 +20,9 @@ import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
 import type { AuthPrincipal } from '../../auth/domain/authenticated-user.js';
 import { RoutingURL } from '../../shared/routing-url.js';
 import { CreateQuoteRequest } from '../contracts/create-quote.request.js';
+import { QuoteListResponse } from '../contracts/quote-list.response.js';
 import { QuoteResponse } from '../contracts/quote.response.js';
+import { QUOTE_LIST_LIMIT } from '../domain/quote.js';
 import { QuotesService } from '../service/quotes.service.js';
 
 @ApiTags('quotes')
@@ -51,14 +53,16 @@ export class QuotesController {
   }
 
   @Get()
-  @ApiOperation({ summary: `List the latest ${process.env.QUOTE_LIST_LIMIT} current user quotes` })
-  @ApiOkResponse({ type: QuoteResponse, isArray: true })
+  @ApiOperation({
+    summary: `List the latest ${QUOTE_LIST_LIMIT} current user quotes`,
+  })
+  @ApiOkResponse({ type: QuoteListResponse })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid access token' })
   async list(
     @CurrentUser() principal: AuthPrincipal,
-  ): Promise<QuoteResponse[]> {
+  ): Promise<QuoteListResponse> {
     const quotes = await this.quotes.list(principal.userId);
-    return quotes.map((quote) => QuoteResponse.from(quote));
+    return QuoteListResponse.from(quotes);
   }
 
   @Get(':id')

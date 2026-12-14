@@ -260,10 +260,9 @@ describe('Quotes API (e2e)', () => {
       .get('/api/v1/quotes')
       .set('Authorization', bearer(token))
       .expect(200);
-    expect(listed.body.map((quote: { id: string }) => quote.id)).toEqual([
-      second.body.id,
-      first.body.id,
-    ]);
+    expect(
+      listed.body.results.map((quote: { id: string }) => quote.id),
+    ).toEqual([second.body.id, first.body.id]);
 
     await request(app.getHttpServer())
       .get('/api/v1/quotes/not-a-uuid')
@@ -301,9 +300,9 @@ describe('Quotes API (e2e)', () => {
       .set('Authorization', bearer(token))
       .expect(200);
 
-    expect(listed.body).toHaveLength(50);
-    expect(listed.body[0].address).toBe('Quote 54');
-    expect(listed.body[49].address).toBe('Quote 5');
+    expect(listed.body.results).toHaveLength(50);
+    expect(listed.body.results[0].address).toBe('Quote 54');
+    expect(listed.body.results[49].address).toBe('Quote 5');
   });
 
   it('isolates quotes per user, including from admins', async () => {
@@ -331,7 +330,7 @@ describe('Quotes API (e2e)', () => {
       .get('/api/v1/quotes')
       .set('Authorization', bearer(bobToken))
       .expect(200)
-      .expect([]);
+      .expect({ results: [] });
 
     const admin = await seedUser(app, {
       email: 'admin@example.com',

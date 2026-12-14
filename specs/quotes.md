@@ -178,8 +178,19 @@ Returns the stored quote (`200`) if it exists and belongs to the caller.
 
 ### `GET /api/v1/quotes`
 
-Returns the caller's latest 50 quotes newest-first (`200`, array), ordered by
-the database query (`ORDER BY created_at DESC LIMIT 50`). Included to support a future quote history UI.
+Returns the caller's latest 50 quotes newest-first (`200`), ordered by the
+database query (`ORDER BY created_at DESC LIMIT 50`). The body is an object so
+pagination metadata can be added later without a breaking change:
+
+```json
+{
+  "results": [
+    /* QuoteResponse objects, newest first */
+  ]
+}
+```
+
+Included to support a future quote history UI.
 
 ## 5. Backend structure
 
