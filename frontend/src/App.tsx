@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Link, NavLink, Route, Routes } from 'react-router-dom';
 import {
   changePassword,
   getAccessToken,
@@ -8,6 +9,9 @@ import {
 import { AuthScreen } from './auth/AuthScreen';
 import { ErrorAlert } from './auth/ErrorAlert';
 import { toErrorState, type ErrorState } from './auth/errors';
+import { QuoteDetailPage } from './quotes/QuoteDetailPage';
+import { QuoteFormPage } from './quotes/QuoteFormPage';
+import { QuotesListPage } from './quotes/QuotesListPage';
 import type { User } from './types/api';
 
 function ChangePasswordForm({
@@ -135,27 +139,63 @@ function ChangePasswordForm({
   );
 }
 
-function HomePage({ user, onLogout }: { user: User; onLogout: () => void }) {
+function NotFoundPage() {
   return (
-    <main className="container py-5" style={{ maxWidth: '720px' }}>
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <h1 className="h3 mb-0">Home</h1>
-        <div className="d-flex align-items-center gap-3">
-          <span className="text-muted small">
-            {user.fullName} ({user.email})
-          </span>
-          <button
-            className="btn btn-outline-secondary btn-sm"
-            onClick={onLogout}
-            type="button"
-          >
-            Log out
-          </button>
-        </div>
-      </div>
-
-      <p className="text-muted">Welcome, {user.fullName}.</p>
+    <main className="container py-4" style={{ maxWidth: '720px' }}>
+      <h1 className="h3">Page not found</h1>
+      <p className="text-muted">The page you requested does not exist.</p>
+      <Link className="btn btn-primary" to="/">
+        Get a quote
+      </Link>
     </main>
+  );
+}
+
+function AppLayout({ user, onLogout }: { user: User; onLogout: () => void }) {
+  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+    `nav-link px-0${isActive ? ' active fw-semibold' : ''}`;
+
+  return (
+    <>
+      <header className="bg-white border-bottom">
+        <nav
+          aria-label="Main navigation"
+          className="container py-3"
+          style={{ maxWidth: '960px' }}
+        >
+          <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div className="d-flex flex-wrap align-items-center gap-3">
+              <span className="navbar-brand mb-0 fs-5">Solar Financing</span>
+              <NavLink className={navLinkClass} end to="/">
+                New quote
+              </NavLink>
+              <NavLink className={navLinkClass} to="/quotes">
+                My quotes
+              </NavLink>
+            </div>
+            <div className="d-flex align-items-center gap-3">
+              <span className="text-muted small">
+                {user.fullName} ({user.email})
+              </span>
+              <button
+                className="btn btn-outline-secondary btn-sm"
+                onClick={onLogout}
+                type="button"
+              >
+                Log out
+              </button>
+            </div>
+          </div>
+        </nav>
+      </header>
+
+      <Routes>
+        <Route element={<QuoteFormPage user={user} />} path="/" />
+        <Route element={<QuotesListPage />} path="/quotes" />
+        <Route element={<QuoteDetailPage />} path="/quotes/:id" />
+        <Route element={<NotFoundPage />} path="*" />
+      </Routes>
+    </>
   );
 }
 
@@ -231,7 +271,7 @@ function App() {
     );
   }
 
-  return <HomePage user={user} onLogout={handleLogout} />;
+  return <AppLayout user={user} onLogout={handleLogout} />;
 }
 
 export default App;
