@@ -70,7 +70,7 @@ describe('Correlation ID (e2e)', () => {
     const user = await seedUser(app);
     const token = await loginAs(app, user.username, user.password);
     const response = await request(app.getHttpServer())
-      .post('/api/v1/notes')
+      .post('/api/v1/test-support')
       .set('Authorization', bearer(token))
       .send({ text: '' })
       .expect(400);
@@ -80,7 +80,7 @@ describe('Correlation ID (e2e)', () => {
 
   it('echoes the ID on an unauthenticated 401', async () => {
     const response = await request(app.getHttpServer())
-      .get('/api/v1/notes')
+      .get('/api/v1/test-support')
       .expect(401);
 
     expect(response.headers['x-correlation-id']).toMatch(UUID_V4);

@@ -40,7 +40,7 @@ describe('Users API (e2e)', () => {
   beforeEach(async () => {
     testApp = await createTestApp({ databaseUrl });
     app = testApp.app;
-    await app.get(DataSource).query('TRUNCATE notes, users');
+    await app.get(DataSource).query('TRUNCATE users CASCADE');
   });
 
   afterEach(async () => {
@@ -200,7 +200,7 @@ describe('Users API (e2e)', () => {
     const tempToken = await loginAs(app, target.username, temporaryPassword);
 
     const blocked = await request(app.getHttpServer())
-      .get('/api/v1/notes')
+      .get('/api/v1/test-support')
       .set('Authorization', bearer(tempToken))
       .expect(403);
     expect(blocked.body).toMatchObject({ message: 'Password change required' });
@@ -226,7 +226,7 @@ describe('Users API (e2e)', () => {
 
     const newToken = await loginAs(app, target.username, NEW_PASSWORD);
     await request(app.getHttpServer())
-      .get('/api/v1/notes')
+      .get('/api/v1/test-support')
       .set('Authorization', bearer(newToken))
       .expect(200);
   });
