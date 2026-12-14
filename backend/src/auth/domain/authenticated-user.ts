@@ -1,13 +1,13 @@
 import type { Role } from '../../users/domain/role.js';
 
 export interface Credentials {
-  username: string;
+  email: string;
   password: string;
 }
 
 export interface AuthenticatedUser {
   id: string;
-  username: string;
+  fullName: string;
   email: string;
   role: Role;
   mustChangePassword: boolean;
@@ -17,7 +17,8 @@ export interface AuthenticatedUser {
 
 export interface AuthPrincipal {
   userId: string;
-  username: string;
+  email: string;
+  fullName: string;
   role: Role;
   mustChangePassword: boolean;
 }

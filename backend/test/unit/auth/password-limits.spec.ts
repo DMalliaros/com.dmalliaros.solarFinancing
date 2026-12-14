@@ -7,7 +7,9 @@ import { PASSWORD_MAX_BYTES } from '../../../src/users/domain/password-policy.js
 import { ChangePasswordRequest } from '../../../src/users/contracts/change-password.request.js';
 
 async function validateLogin(password: string) {
-  return validate(plainToInstance(LoginRequest, { username: 'alice', password }));
+  return validate(
+    plainToInstance(LoginRequest, { email: 'alice@example.com', password }),
+  );
 }
 
 async function validateChangePassword(currentPassword: string) {

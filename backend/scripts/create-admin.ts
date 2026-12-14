@@ -12,12 +12,10 @@ import { Role } from '../src/users/domain/role.js';
 import {
   createUser,
   normalizeEmail,
-  normalizeUsername,
+  normalizeFullName,
 } from '../src/users/domain/user.js';
 import { TypeOrmUserRepository } from '../src/users/repository/typeorm-user.repository.js';
 import { UserEntity } from '../src/users/repository/user.entity.js';
-
-const USERNAME_PATTERN = /^[a-zA-Z0-9._-]+$/;
 
 function requireEnv(env: NodeJS.ProcessEnv, key: string): string {
   const value = env[key];
@@ -28,22 +26,16 @@ function requireEnv(env: NodeJS.ProcessEnv, key: string): string {
 }
 
 function readAdminInput(env: NodeJS.ProcessEnv): {
-  username: string;
+  fullName: string;
   email: string;
   password: string;
 } {
-  const username = normalizeUsername(requireEnv(env, 'ADMIN_USERNAME'));
+  const fullName = normalizeFullName(requireEnv(env, 'ADMIN_FULL_NAME'));
   const email = normalizeEmail(requireEnv(env, 'ADMIN_EMAIL'));
   const password = requireEnv(env, 'ADMIN_PASSWORD');
 
-  if (
-    username.length < 3 ||
-    username.length > 50 ||
-    !USERNAME_PATTERN.test(username)
-  ) {
-    throw new Error(
-      'ADMIN_USERNAME must be 3-50 characters and contain only letters, numbers, dots, underscores, or hyphens.',
-    );
+  if (fullName.length < 1 || fullName.length > 100) {
+    throw new Error('ADMIN_FULL_NAME must be 1-100 characters.');
   }
   if (!isEmail(email) || email.length > 254) {
     throw new Error(
@@ -54,7 +46,7 @@ function readAdminInput(env: NodeJS.ProcessEnv): {
     throw new Error(PASSWORD_POLICY_MESSAGE);
   }
 
-  return { username, email, password };
+  return { fullName, email, password };
 }
 
 async function main(): Promise<void> {
@@ -64,7 +56,7 @@ async function main(): Promise<void> {
     // .env is optional when the required environment variables are already set.
   }
 
-  const { username, email, password } = readAdminInput(process.env);
+  const { fullName, email, password } = readAdminInput(process.env);
   const config = loadConfiguration(process.env);
   const dataSource = new DataSource(
     createDataSourceOptions(config.database.url),
@@ -81,18 +73,13 @@ async function main(): Promise<void> {
       return;
     }
 
-    if (await users.findActiveByUsername(username)) {
-      throw new Error(
-        `An active user with username "${username}" already exists.`,
-      );
-    }
     if (await users.findActiveByEmail(email)) {
       throw new Error(`An active user with email "${email}" already exists.`);
     }
 
     const passwordHash = await bcrypt.hash(password, config.auth.bcryptRounds);
     const admin = createUser({
-      username,
+      fullName,
       email,
       passwordHash,
       role: Role.Admin,
@@ -100,7 +87,9 @@ async function main(): Promise<void> {
     });
 
     await users.save(admin);
-    console.log(`Created admin user "${admin.username}" (${admin.id}).`);
+    console.log(
+      `Created admin user "${admin.fullName}" <${admin.email}> (${admin.id}).`,
+    );
   } finally {
     await dataSource.destroy();
   }

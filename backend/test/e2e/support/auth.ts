@@ -6,7 +6,7 @@ import { UsersService } from '../../../src/users/service/users.service.js';
 export const DEFAULT_PASSWORD = 'CorrectHorseBatteryStaple';
 
 export interface SeedUserOptions {
-  username?: string;
+  fullName?: string;
   email?: string;
   password?: string;
   role?: Role;
@@ -15,7 +15,7 @@ export interface SeedUserOptions {
 
 export interface SeededUser {
   id: string;
-  username: string;
+  fullName: string;
   email: string;
   password: string;
   role: Role;
@@ -26,13 +26,13 @@ export async function seedUser(
   app: INestApplication,
   options: SeedUserOptions = {},
 ): Promise<SeededUser> {
-  const username = options.username ?? 'alice';
-  const email = options.email ?? `${username}@example.com`;
+  const fullName = options.fullName ?? 'Alice Smith';
+  const email = options.email ?? 'alice@example.com';
   const password = options.password ?? DEFAULT_PASSWORD;
   const role = options.role ?? Role.User;
 
   const user = await app.get(UsersService).create({
-    username,
+    fullName,
     email,
     password,
     role,
@@ -41,7 +41,7 @@ export async function seedUser(
 
   return {
     id: user.id,
-    username: user.username,
+    fullName: user.fullName,
     email: user.email,
     password,
     role: user.role,
@@ -51,12 +51,12 @@ export async function seedUser(
 
 export async function loginAs(
   app: INestApplication,
-  username: string,
+  email: string,
   password: string,
 ): Promise<string> {
   const response = await request(app.getHttpServer())
     .post('/api/v1/auth/login')
-    .send({ username, password })
+    .send({ email, password })
     .expect(200);
 
   return (response.body as { accessToken: string }).accessToken;

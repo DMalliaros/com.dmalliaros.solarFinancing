@@ -9,7 +9,7 @@ The template ships a working vertical slice — authentication and users — so 
 - React 19 + Vite 8 + TypeScript 7 frontend with Bootstrap 5, including a small login flow, session-stored bearer token, and forced password-change screen.
 - NestJS 12 backend with TypeScript 6, global `/api` prefix, validation, and CORS support.
 - PostgreSQL persistence via TypeORM entities, repository contracts, and migrations (`pg` driver).
-- Authentication and authorization: local username/password login with bcrypt, JWT bearer tokens (`@nestjs/jwt` signing, `@nestjs/passport` + `passport-jwt` verification), global JWT/role/forced-password-change guards, and admin-only user administration and soft-deleted users.
+- Authentication and authorization: local email/password login with bcrypt, JWT bearer tokens (`@nestjs/jwt` signing, `@nestjs/passport` + `passport-jwt` verification), global JWT/role/forced-password-change guards, and admin-only user administration and soft-deleted users.
 - Two configuration profiles (`staging` and `production`) selected by `NODE_ENV`, injected as typed configuration.
 - A bootstrap admin CLI (`yarn admin:create`).
 - A pragmatic ports-and-adapters structure for the `auth` and `users` features.
@@ -47,7 +47,7 @@ yarn install
 cp backend/.env.example backend/.env   # if it does not exist; replace the dev JWT_SECRET for real deployments
 yarn db:up
 yarn db:migrate
-ADMIN_USERNAME=admin \
+ADMIN_FULL_NAME='Admin User' \
 ADMIN_EMAIL=admin@example.com \
 yarn admin:create
 yarn dev
@@ -73,7 +73,7 @@ Run these from the repository root.
 | `yarn lint` | Lints backend and frontend |
 | `yarn test` | Runs backend unit tests (no Docker) |
 | `yarn test:e2e` | Runs backend e2e tests (requires Docker) |
-| `yarn admin:create` | Creates the first active admin from `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`; idempotent when an active admin already exists |
+| `yarn admin:create` | Creates the first active admin from `ADMIN_FULL_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`; idempotent when an active admin already exists |
 | `yarn db:up` | Starts Postgres in Docker and waits for health |
 | `yarn db:down` | Stops Postgres; keeps the data volume |
 | `yarn db:migrate` | Applies pending TypeORM migrations (`typeorm migration:run`) |
@@ -150,15 +150,16 @@ Bcrypt rounds, JWT issuer/audience/TTL, auth provider, and the Swagger default a
 
 ### Authentication and authorization
 
-- **Users and roles:** each user has a unique active username, unique active email, bcrypt password hash, and one role: `admin` or `user`.
+- **Users and roles:** each user has a full name, a unique active email (the unique login identifier and case-insensitive), a bcrypt password hash, and one role: `admin` or `user`. Full names are display names and do not need to be unique.
+- **Registration:** `POST /api/v1/users` is public and accepts `{ fullName, email, password }`. It always creates the account with `role: "user"` and `mustChangePassword: false`, ignores any client-supplied `role`, and returns the same `LoginResponse` as login (`201`, `Cache-Control: no-store`). Admin accounts are not created through the API: bootstrap the first admin with `yarn admin:create`, and promote an existing user to `admin` manually in the database.
 - **Passwords:** bcrypt is a one-way hash; plaintext passwords cannot be retrieved or decrypted. Passwords must be at least 12 characters and at most 72 UTF-8 bytes. No API response returns a password or password hash.
-- **Login:** `POST /api/v1/auth/login` with `{ username, password }` returns a JWT access token (`tokenType: "Bearer"`, `expiresIn`, `user`). Tokens are signed with HS256 and the profile's secret, issuer, audience, and TTL; claims are `sub`, `username`, `role`, and `pwdChangeRequired`.
+- **Login:** `POST /api/v1/auth/login` with `{ email, password }` returns a JWT access token (`tokenType: "Bearer"`, `expiresIn`, `user`). Tokens are signed with HS256 and the profile's secret, issuer, audience, and TTL; claims are `sub`, `email`, `fullName`, `role`, and `pwdChangeRequired`.
 - **Protected routes:** every route is protected by default. Only `GET /api/v1/health` and `POST /api/v1/auth/login` are `@Public()`. Send `Authorization: Bearer <token>`.
 - **Guards (in order):** `JwtAuthGuard` (`@nestjs/passport` + `passport-jwt` `JwtStrategy`), `RolesGuard` (`@Roles(...)`), and `MustChangePasswordGuard`. Users with `mustChangePassword: true` may only call `GET /api/v1/users/me` and `PUT /api/v1/users/me/password` until they change it and re-login.
-- **Roles:** user administration (`POST /api/v1/users`, `DELETE /api/v1/users/:id`, `POST /api/v1/users/:id/password-reset`) is admin-only.
+- **Roles:** user administration (`DELETE /api/v1/users/:id`, `POST /api/v1/users/:id/password-reset`) is admin-only. Role changes are manual database operations.
 - **Password reset:** an admin reset generates a one-time temporary password, returns it once, stores only its hash, and sets `mustChangePassword: true`. Users change their own password with their current password. There is no "retrieve/decrypt password" endpoint.
-- **Soft delete:** removing a user sets `deleted_at`. They can no longer log in and their username/email become reusable by active users. Access tokens are stateless, so an already-issued token remains valid until it expires (at most the profile TTL).
-- **Identity-provider seam:** `AuthProvider` currently has the `LocalAuthProvider` implementation. An OIDC/SAML provider can be added later behind the same contract without changing guards or roles. The local provider uses a cached dummy bcrypt hash on unknown usernames to reduce timing leakage.
+- **Soft delete:** removing a user sets `deleted_at`. They can no longer log in and their email becomes reusable by active users. Access tokens are stateless, so an already-issued token remains valid until it expires (at most the profile TTL).
+- **Identity-provider seam:** `AuthProvider` currently has the `LocalAuthProvider` implementation. An OIDC/SAML provider can be added later behind the same contract without changing guards or roles. The local provider uses a cached dummy bcrypt hash on unknown emails to reduce timing leakage.
 
 ### Correlation IDs and logging
 
@@ -199,20 +200,20 @@ Start from `backend/.env.example`.
 | `CORS_ORIGIN` | unset | Comma-separated allowed origins; CORS is off when unset |
 | `DATABASE_URL` | `postgres://solar_financing:solar_financing@localhost:5432/solar_financing` | Postgres connection string; matches Compose. Append `?sslmode=require` when the database requires TLS. |
 | `SWAGGER_ENABLED` | profile default (`true` staging, `false` production) | Serve `/api/docs` |
-| `ADMIN_USERNAME` | none | Bootstrap CLI only (`yarn admin:create`) |
+| `ADMIN_FULL_NAME` | none | Bootstrap CLI only (`yarn admin:create`) |
 | `ADMIN_EMAIL` | none | Bootstrap CLI only |
 | `ADMIN_PASSWORD` | none | Bootstrap CLI only; never committed or persisted in `.env` |
 
-The bootstrap CLI (`backend/scripts/create-admin.ts`) applies the same username/email/password validation as the API and reads the standard backend environment (`DATABASE_URL`, `JWT_SECRET`) in addition to the `ADMIN_*` variables. Suggested invocation:
+The bootstrap CLI (`backend/scripts/create-admin.ts`) applies the same full-name/email/password validation as the API and reads the standard backend environment (`DATABASE_URL`, `JWT_SECRET`) in addition to the `ADMIN_*` variables. Suggested invocation:
 
 ```bash
-ADMIN_USERNAME=admin \
+ADMIN_FULL_NAME='Admin User' \
 ADMIN_EMAIL=admin@example.com \
 ADMIN_PASSWORD='<at-least-12-characters>' \
 yarn admin:create
 ```
 
-If an active admin already exists the command is a no-op and exits `0`. If an active non-admin owns the requested username or email it exits non-zero without promoting or overwriting the account.
+If an active admin already exists the command is a no-op and exits `0`. If an active non-admin owns the requested email it exits non-zero without promoting or overwriting the account.
 
 ### Frontend (`frontend/.env`)
 
@@ -226,7 +227,7 @@ Both apps commit `.env.example`; `.env` files are gitignored.
 
 - PostgreSQL through TypeORM's `DataSource` and repositories. `synchronize` is always off; entities are the schema source of truth.
 - `DatabaseModule` is global: it wires `TypeOrmModule.forRootAsync` from the injected `Configuration` (`DATABASE_URL`), sets `retryAttempts: 1`, and closes the DataSource on shutdown.
-- `users` stores identity, bcrypt hash, role, `must_change_password`, timestamps, and `deleted_at`; partial unique indexes enforce username/email uniqueness among active users only.
+- `users` stores identity, bcrypt hash, role, `must_change_password`, timestamps, and `deleted_at`; a partial unique index enforces email uniqueness among active users only.
 - Migrations are TypeScript classes in `backend/src/database/migrations/`, registered in `migrations/index.ts` and committed.
 - Generate migrations with `yarn db:migrate:dev src/database/migrations/<Name>`, apply them with `yarn db:migrate`, and revert the latest with `yarn db:migrate:revert`. The TypeORM CLI runs through `tsx` because the backend is ESM, using the entrypoint in `backend/scripts/typeorm-data-source.ts` (kept outside `src/` and not compiled into `dist/`). The app and tests use the side-effect-free `createDataSourceOptions()` helper in `src/database/data-source.ts`.
 - Local Postgres runs in Docker Compose (`compose.yaml`, `postgres:18-alpine`). The volume targets `/var/lib/postgresql`, the Postgres 18+ path; use `/var/lib/postgresql/data` for 17 and earlier.
@@ -238,7 +239,7 @@ Both apps commit `.env.example`; `.env` files are gitignored.
 ```bash
 yarn db:up       # start Postgres and wait for health
 yarn db:migrate  # apply TypeORM migrations
-yarn admin:create  # with ADMIN_USERNAME/ADMIN_EMAIL/ADMIN_PASSWORD set
+yarn admin:create  # with ADMIN_FULL_NAME/ADMIN_EMAIL/ADMIN_PASSWORD set
 yarn dev
 ```
 
@@ -248,10 +249,10 @@ Stop it with `yarn db:down` (keeps data) or recreate it with `yarn db:reset`, wh
 
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
-| `POST` | `/api/v1/auth/login` | Public | Logs in with `{ username, password }`; returns `{ accessToken, tokenType, expiresIn, user }` with `Cache-Control: no-store` |
+| `POST` | `/api/v1/auth/login` | Public | Logs in with `{ email, password }`; returns `{ accessToken, tokenType, expiresIn, user }` with `Cache-Control: no-store` |
 | `GET` | `/api/v1/users/me` | Authenticated | Returns the caller's profile (no password hash) |
 | `PUT` | `/api/v1/users/me/password` | Authenticated | Changes the caller's password (`currentPassword`, `newPassword`); `204` |
-| `POST` | `/api/v1/users` | Admin | Creates a user (`username`, `email`, `password`, `role`); `201` |
+| `POST` | `/api/v1/users` | Public | Registers a plain user with `{ fullName, email, password }` (any `role` is ignored; always `user`); returns `{ accessToken, tokenType, expiresIn, user }` with `201` and `Cache-Control: no-store` |
 | `DELETE` | `/api/v1/users/:id` | Admin | Soft-deletes a user; `204` |
 | `POST` | `/api/v1/users/:id/password-reset` | Admin | Returns a one-time temporary password; sets `mustChangePassword`; `200` with `Cache-Control: no-store` |
 | `GET` | `/api/v1/health` | Public | Returns `{ "status": "ok" }` |
@@ -261,7 +262,7 @@ Example flow:
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:4000/api/v1/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"<password>"}' | jq -r .accessToken)
+  -d '{"email":"admin@example.com","password":"<password>"}' | jq -r .accessToken)
 
 curl -s http://localhost:4000/api/v1/users/me \
   -H "Authorization: Bearer $TOKEN"
@@ -302,7 +303,7 @@ yarn install
 cp backend/.env.example backend/.env
 yarn db:up
 yarn db:migrate
-ADMIN_USERNAME=admin ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD='<at-least-12-characters>' yarn admin:create
+ADMIN_FULL_NAME='Admin User' ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD='<at-least-12-characters>' yarn admin:create
 yarn dev
 ```
 
@@ -328,7 +329,7 @@ yarn --cwd frontend build
 - **TLS:** serve the API over HTTPS; bearer tokens must not travel over plain HTTP.
 - **Database:** provide a PostgreSQL database in production; do not use the development Compose credentials. Migrations run as an explicit deploy step, not at app startup, so the runtime database role does not need DDL privileges.
 - **Migrations:** run migrations from the backend source tree with development dependencies installed — `yarn --cwd backend db:migrate` in the build/CI stage or a dedicated migration job. The script executes `scripts/typeorm-data-source.ts` through `tsx`, so it cannot run from a `dist`-only artifact. `typeorm` is a runtime dependency used by entities/repositories; `tsx` is a development dependency needed only by the migration and admin CLIs under `backend/scripts/`.
-- **Bootstrap admin:** after migrations, run `yarn --cwd backend admin:create` once with `ADMIN_USERNAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` plus the normal backend environment. The CLI lives at `backend/scripts/create-admin.ts` (outside `src/` and not part of `dist/`, so run it from the source tree with dev dependencies). The command is idempotent when an active admin exists. Deliver the temporary password securely; the admin must change it at first login.
+- **Bootstrap admin:** after migrations, run `yarn --cwd backend admin:create` once with `ADMIN_FULL_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` plus the normal backend environment. The CLI lives at `backend/scripts/create-admin.ts` (outside `src/` and not part of `dist/`, so run it from the source tree with dev dependencies). The command is idempotent when an active admin exists. Deliver the temporary password securely; the admin must change it at first login.
 - **Token lifetime:** access tokens are stateless. A short TTL limits the residual validity of tokens belonging to deleted users or after a password reset; production uses 900 seconds, staging 3600 seconds. Token revocation, refresh tokens, and MFA remain follow-ups.
 
 ## Specifications

@@ -1,17 +1,14 @@
 import { IsNull, QueryFailedError, type Repository } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
 import { Role } from '../../../src/users/domain/role.js';
-import {
-  DuplicateEmailError,
-  DuplicateUsernameError,
-} from '../../../src/users/domain/user-errors.js';
+import { DuplicateEmailError } from '../../../src/users/domain/user-errors.js';
 import type { User } from '../../../src/users/domain/user.js';
 import { UserEntity } from '../../../src/users/repository/user.entity.js';
 import { TypeOrmUserRepository } from '../../../src/users/repository/typeorm-user.repository.js';
 
 const USER: User = {
   id: '3f0f4c2a-7b1d-4f3e-9a8b-1c2d3e4f5a6b',
-  username: 'alice',
+  fullName: 'Alice Smith',
   email: 'alice@example.com',
   passwordHash: '$2b$12$hash',
   role: Role.User,
@@ -24,7 +21,7 @@ const USER: User = {
 function createRow(overrides: Partial<UserEntity> = {}): UserEntity {
   const row = new UserEntity();
   row.id = USER.id;
-  row.username = USER.username;
+  row.fullName = USER.fullName;
   row.email = USER.email;
   row.passwordHash = USER.passwordHash;
   row.role = USER.role;
@@ -72,31 +69,19 @@ describe('TypeOrmUserRepository mapping', () => {
     await expect(repository.findActiveById(USER.id)).resolves.toBeNull();
   });
 
-  it('normalizes username and email lookups case-insensitively', async () => {
+  it('normalizes email lookups case-insensitively', async () => {
     const { fake, repository } = setup();
     fake.findOne.mockResolvedValue(createRow());
-
-    await expect(repository.findActiveByUsername('  Alice ')).resolves.toEqual(
-      USER,
-    );
-    const usernameWhere = fake.findOne.mock.calls[0]?.[0]?.where as {
-      username: { type: string; getSql: (alias: string) => string; objectLiteralParameters?: unknown };
-      deletedAt: unknown;
-    };
-    expect(usernameWhere.deletedAt).toEqual(IsNull());
-    expect(usernameWhere.username.type).toBe('raw');
-    expect(usernameWhere.username.getSql('user.username')).toBe(
-      'lower(user.username) = :username',
-    );
-    expect(usernameWhere.username.objectLiteralParameters).toEqual({
-      username: 'alice',
-    });
 
     await expect(
       repository.findActiveByEmail('  ALICE@Example.COM '),
     ).resolves.toEqual(USER);
-    const emailWhere = fake.findOne.mock.calls[1]?.[0]?.where as {
-      email: { type: string; getSql: (alias: string) => string; objectLiteralParameters?: unknown };
+    const emailWhere = fake.findOne.mock.calls[0]?.[0]?.where as {
+      email: {
+        type: string;
+        getSql: (alias: string) => string;
+        objectLiteralParameters?: unknown;
+      };
       deletedAt: unknown;
     };
     expect(emailWhere.deletedAt).toEqual(IsNull());
@@ -151,24 +136,6 @@ describe('TypeOrmUserRepository mapping', () => {
       updatedAt: new Date(user.updatedAt),
       deletedAt: new Date(deletedAt),
     });
-  });
-
-  it('translates active username uniqueness violations', async () => {
-    const { fake, repository } = setup();
-    fake.save.mockRejectedValue(
-      new QueryFailedError(
-        'INSERT',
-        [],
-        Object.assign(new Error('duplicate'), {
-          code: '23505',
-          constraint: 'UX_users_username_active',
-        }),
-      ),
-    );
-
-    await expect(repository.save(USER)).rejects.toBeInstanceOf(
-      DuplicateUsernameError,
-    );
   });
 
   it('translates active email uniqueness violations', async () => {

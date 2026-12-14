@@ -1,17 +1,23 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, Length } from 'class-validator';
+import { Transform, type TransformFnParams } from 'class-transformer';
+import { IsEmail, IsString, Length, MaxLength } from 'class-validator';
 import { MaxUtf8Bytes } from '../../shared/validation/max-utf8-bytes.validator.js';
 import { PASSWORD_MAX_BYTES } from '../../users/domain/password-policy.js';
 
+function trimString({ value }: TransformFnParams): unknown {
+  return typeof value === 'string' ? value.trim() : value;
+}
+
 export class LoginRequest {
   @ApiProperty({
-    description: 'Username',
-    example: 'alice',
-    maxLength: 50,
+    description: 'Email address',
+    example: 'alice@example.com',
+    maxLength: 254,
   })
-  @IsString()
-  @Length(1, 50)
-  username!: string;
+  @Transform(trimString)
+  @IsEmail()
+  @MaxLength(254)
+  email!: string;
 
   @ApiProperty({
     description: 'Password',

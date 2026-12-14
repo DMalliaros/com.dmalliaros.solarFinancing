@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PasswordHasher } from '../../shared/password/password-hasher.js';
-import { normalizeUsername } from '../../users/domain/user.js';
+import { normalizeEmail } from '../../users/domain/user.js';
 import { UserRepository } from '../../users/repository/user.repository.js';
 import type {
   AuthenticatedUser,
@@ -22,8 +22,8 @@ export class LocalAuthProvider implements AuthProvider {
   async authenticate(
     credentials: Credentials,
   ): Promise<AuthenticatedUser | null> {
-    const user = await this.users.findActiveByUsername(
-      normalizeUsername(credentials.username),
+    const user = await this.users.findActiveByEmail(
+      normalizeEmail(credentials.email),
     );
 
     if (!user) {
@@ -41,7 +41,7 @@ export class LocalAuthProvider implements AuthProvider {
 
     return {
       id: user.id,
-      username: user.username,
+      fullName: user.fullName,
       email: user.email,
       role: user.role,
       mustChangePassword: user.mustChangePassword,
@@ -52,10 +52,12 @@ export class LocalAuthProvider implements AuthProvider {
 
   private getDummyHash(): Promise<string> {
     if (this.dummyHashPromise === null) {
-      this.dummyHashPromise = this.hasher.hash(DUMMY_PASSWORD).catch((error) => {
-        this.dummyHashPromise = null;
-        throw error;
-      });
+      this.dummyHashPromise = this.hasher
+        .hash(DUMMY_PASSWORD)
+        .catch((error) => {
+          this.dummyHashPromise = null;
+          throw error;
+        });
     }
     return this.dummyHashPromise;
   }

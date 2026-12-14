@@ -6,7 +6,6 @@ import { Role } from '../../../src/users/domain/role.js';
 import {
   createUser,
   normalizeEmail,
-  normalizeUsername,
   type User,
 } from '../../../src/users/domain/user.js';
 import { UserRepository } from '../../../src/users/repository/user.repository.js';
@@ -37,15 +36,6 @@ class InMemoryUserRepository extends UserRepository {
 
   async findActiveById(id: string): Promise<User | null> {
     return this.users.find((u) => u.id === id && u.deletedAt === null) ?? null;
-  }
-
-  async findActiveByUsername(username: string): Promise<User | null> {
-    const normalized = normalizeUsername(username);
-    return (
-      this.users.find(
-        (u) => u.username === normalized && u.deletedAt === null,
-      ) ?? null
-    );
   }
 
   async findActiveByEmail(email: string): Promise<User | null> {
@@ -80,7 +70,7 @@ async function setup(options: SetupOptions = {}) {
 
   if (!options.omitUser) {
     const user = createUser({
-      username: 'Alice',
+      fullName: 'Alice Smith',
       email: 'alice@example.com',
       passwordHash: await hasher.hash(password),
       role: options.role ?? Role.User,
@@ -105,13 +95,13 @@ describe('LocalAuthProvider', () => {
     const user = users[0];
 
     const result = await provider.authenticate({
-      username: '  ALICE ',
+      email: '  ALICE@EXAMPLE.COM ',
       password,
     });
 
     expect(result).toEqual({
       id: user.id,
-      username: 'alice',
+      fullName: 'Alice Smith',
       email: 'alice@example.com',
       role: Role.User,
       mustChangePassword: false,
@@ -127,7 +117,10 @@ describe('LocalAuthProvider', () => {
       mustChangePassword: true,
     });
 
-    const result = await provider.authenticate({ username: 'alice', password });
+    const result = await provider.authenticate({
+      email: 'alice@example.com',
+      password,
+    });
 
     expect(result).toMatchObject({
       role: Role.Admin,
@@ -140,7 +133,7 @@ describe('LocalAuthProvider', () => {
 
     await expect(
       provider.authenticate({
-        username: 'alice',
+        email: 'alice@example.com',
         password: 'WrongPassword123',
       }),
     ).resolves.toBeNull();
@@ -149,10 +142,16 @@ describe('LocalAuthProvider', () => {
   it('rejects unknown and soft-deleted users using a cached dummy hash', async () => {
     const unknown = await setup({ omitUser: true });
     await expect(
-      unknown.provider.authenticate({ username: 'nobody', password: 'pw' }),
+      unknown.provider.authenticate({
+        email: 'nobody@example.com',
+        password: 'pw',
+      }),
     ).resolves.toBeNull();
     await expect(
-      unknown.provider.authenticate({ username: 'nobody', password: 'pw' }),
+      unknown.provider.authenticate({
+        email: 'nobody@example.com',
+        password: 'pw',
+      }),
     ).resolves.toBeNull();
     expect(unknown.hasher.hashCalls).toBe(1);
     expect(unknown.hasher.verifyCalls).toBe(2);
@@ -161,7 +160,7 @@ describe('LocalAuthProvider', () => {
 
     await expect(
       deleted.provider.authenticate({
-        username: 'alice',
+        email: 'alice@example.com',
         password: deleted.password,
       }),
     ).resolves.toBeNull();
@@ -171,8 +170,14 @@ describe('LocalAuthProvider', () => {
     const { provider, hasher } = await setup({ omitUser: true });
 
     await Promise.all([
-      provider.authenticate({ username: 'nobody', password: 'pw' }),
-      provider.authenticate({ username: 'ghost', password: 'pw' }),
+      provider.authenticate({
+        email: 'nobody@example.com',
+        password: 'pw',
+      }),
+      provider.authenticate({
+        email: 'ghost@example.com',
+        password: 'pw',
+      }),
     ]);
 
     expect(hasher.hashCalls).toBe(1);

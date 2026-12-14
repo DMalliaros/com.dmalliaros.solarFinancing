@@ -68,7 +68,7 @@ describe('Correlation ID (e2e)', () => {
 
   it('echoes the ID on a validation failure', async () => {
     const user = await seedUser(app);
-    const token = await loginAs(app, user.username, user.password);
+    const token = await loginAs(app, user.email, user.password);
     const response = await request(app.getHttpServer())
       .post('/api/v1/test-support')
       .set('Authorization', bearer(token))

@@ -50,16 +50,17 @@ describe('Users API (e2e)', () => {
 
   async function seedAdmin() {
     const admin = await seedUser(app, {
-      username: 'admin',
+      fullName: 'Admin User',
+      email: 'admin@example.com',
       role: Role.Admin,
     });
-    const token = await loginAs(app, admin.username, admin.password);
+    const token = await loginAs(app, admin.email, admin.password);
     return { ...admin, token };
   }
 
   it('GET /users/me returns the current profile without secrets', async () => {
     const user = await seedUser(app);
-    const token = await loginAs(app, user.username, user.password);
+    const token = await loginAs(app, user.email, user.password);
 
     const response = await request(app.getHttpServer())
       .get('/api/v1/users/me')
@@ -68,7 +69,7 @@ describe('Users API (e2e)', () => {
 
     expect(response.body).toMatchObject({
       id: user.id,
-      username: 'alice',
+      fullName: 'Alice Smith',
       email: 'alice@example.com',
       role: Role.User,
       mustChangePassword: false,
@@ -77,62 +78,69 @@ describe('Users API (e2e)', () => {
     expect(response.body).not.toHaveProperty('deletedAt');
   });
 
-  it('admin creates users and rejects invalid or duplicate input', async () => {
-    const admin = await seedAdmin();
-
+  it('registers a plain user without authentication and ignores any supplied role', async () => {
     const created = await request(app.getHttpServer())
       .post('/api/v1/users')
-      .set('Authorization', bearer(admin.token))
       .send({
-        username: ' Bob ',
+        fullName: ' Bob Jones ',
         email: ' Bob@Example.com ',
-        password: NEW_PASSWORD,
-        role: Role.User,
-      })
-      .expect(201);
-
-    expect(created.body).toMatchObject({
-      username: 'bob',
-      email: 'bob@example.com',
-      role: Role.User,
-      mustChangePassword: false,
-    });
-    expect(created.body).not.toHaveProperty('passwordHash');
-
-    await request(app.getHttpServer())
-      .post('/api/v1/users')
-      .set('Authorization', bearer(admin.token))
-      .send({
-        username: 'alice-admin',
-        email: 'alice-admin@example.com',
         password: NEW_PASSWORD,
         role: Role.Admin,
       })
       .expect(201);
 
-    await request(app.getHttpServer())
-      .post('/api/v1/users')
-      .set('Authorization', bearer(admin.token))
-      .send({
-        username: 'bob',
-        email: 'other@example.com',
-        password: NEW_PASSWORD,
+    expect(created.headers['cache-control']).toBe('no-store');
+    expect(created.body).toMatchObject({
+      tokenType: 'Bearer',
+      expiresIn: 3600,
+      user: {
+        fullName: 'Bob Jones',
+        email: 'bob@example.com',
         role: Role.User,
-      })
-      .expect(409)
-      .expect((res) => {
-        expect(res.body).toMatchObject({ message: 'Username already exists' });
-      });
+        mustChangePassword: false,
+      },
+    });
+    expect(created.body.accessToken).toEqual(expect.any(String));
+    expect(created.body.user).not.toHaveProperty('passwordHash');
 
     await request(app.getHttpServer())
-      .post('/api/v1/users')
-      .set('Authorization', bearer(admin.token))
-      .send({
-        username: 'other',
-        email: 'bob@example.com',
-        password: NEW_PASSWORD,
-        role: Role.User,
-      })
+      .get('/api/v1/users/me')
+      .set('Authorization', bearer(created.body.accessToken as string))
+      .expect(200)
+      .expect((res) => {
+        expect(res.body).toMatchObject({
+          fullName: 'Bob Jones',
+          email: 'bob@example.com',
+          role: Role.User,
+        });
+      });
+
+    await expect(
+      loginAs(app, 'bob@example.com', NEW_PASSWORD),
+    ).resolves.toEqual(expect.any(String));
+  });
+
+  it('rejects duplicate emails but allows duplicate full names and invalid input', async () => {
+    const register = (body: Record<string, unknown>) =>
+      request(app.getHttpServer()).post('/api/v1/users').send(body);
+
+    await register({
+      fullName: 'Bob Jones',
+      email: 'bob@example.com',
+      password: NEW_PASSWORD,
+    }).expect(201);
+
+    await register({
+      fullName: 'Bob Jones',
+      email: 'bob.jones@example.com',
+      password: NEW_PASSWORD,
+    }).expect(201);
+
+    await register({
+      fullName: 'Another Bob',
+      email: 'bob@example.com',
+      password: NEW_PASSWORD,
+    })
       .expect(409)
       .expect((res) => {
         expect(res.body).toMatchObject({ message: 'Email already exists' });
@@ -140,43 +148,38 @@ describe('Users API (e2e)', () => {
 
     const invalidBodies = [
       {
-        username: 'ab',
+        fullName: '',
         email: 'ok@example.com',
         password: NEW_PASSWORD,
-        role: Role.User,
       },
       {
-        username: 'valid',
+        fullName: 'x'.repeat(101),
+        email: 'ok@example.com',
+        password: NEW_PASSWORD,
+      },
+      {
+        fullName: 'Valid Name',
         email: 'not-an-email',
         password: NEW_PASSWORD,
-        role: Role.User,
       },
       {
-        username: 'valid',
+        fullName: 'Valid Name',
         email: 'valid@example.com',
         password: 'short',
-        role: Role.User,
-      },
-      {
-        username: 'valid',
-        email: 'valid@example.com',
-        password: NEW_PASSWORD,
-        role: 'owner',
       },
     ];
 
     for (const body of invalidBodies) {
-      await request(app.getHttpServer())
-        .post('/api/v1/users')
-        .set('Authorization', bearer(admin.token))
-        .send(body)
-        .expect(400);
+      await register(body).expect(400);
     }
   });
 
   it('admin resets a password with a one-time temporary password', async () => {
     const admin = await seedAdmin();
-    const target = await seedUser(app, { username: 'bob' });
+    const target = await seedUser(app, {
+      fullName: 'Bob Jones',
+      email: 'bob@example.com',
+    });
 
     const reset = await request(app.getHttpServer())
       .post(`/api/v1/users/${target.id}/password-reset`)
@@ -186,18 +189,19 @@ describe('Users API (e2e)', () => {
     expect(reset.headers['cache-control']).toBe('no-store');
     expect(reset.body).toMatchObject({
       userId: target.id,
-      username: 'bob',
+      fullName: 'Bob Jones',
+      email: 'bob@example.com',
       mustChangePassword: true,
     });
     expect(reset.body.temporaryPassword).toHaveLength(24);
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/login')
-      .send({ username: target.username, password: DEFAULT_PASSWORD })
+      .send({ email: target.email, password: DEFAULT_PASSWORD })
       .expect(401);
 
     const temporaryPassword = reset.body.temporaryPassword as string;
-    const tempToken = await loginAs(app, target.username, temporaryPassword);
+    const tempToken = await loginAs(app, target.email, temporaryPassword);
 
     const blocked = await request(app.getHttpServer())
       .get('/api/v1/test-support')
@@ -221,10 +225,10 @@ describe('Users API (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/login')
-      .send({ username: target.username, password: temporaryPassword })
+      .send({ email: target.email, password: temporaryPassword })
       .expect(401);
 
-    const newToken = await loginAs(app, target.username, NEW_PASSWORD);
+    const newToken = await loginAs(app, target.email, NEW_PASSWORD);
     await request(app.getHttpServer())
       .get('/api/v1/test-support')
       .set('Authorization', bearer(newToken))
@@ -233,7 +237,7 @@ describe('Users API (e2e)', () => {
 
   it('self-service password change validates current password, policy, and reuse', async () => {
     const user = await seedUser(app);
-    const token = await loginAs(app, user.username, user.password);
+    const token = await loginAs(app, user.email, user.password);
     const url = '/api/v1/users/me/password';
 
     await request(app.getHttpServer())
@@ -275,16 +279,19 @@ describe('Users API (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/login')
-      .send({ username: user.username, password: user.password })
+      .send({ email: user.email, password: user.password })
       .expect(401);
-    await expect(loginAs(app, user.username, NEW_PASSWORD)).resolves.toEqual(
+    await expect(loginAs(app, user.email, NEW_PASSWORD)).resolves.toEqual(
       expect.any(String),
     );
   });
 
   it('admin soft-deletes a user and cannot delete self', async () => {
     const admin = await seedAdmin();
-    const target = await seedUser(app, { username: 'bob' });
+    const target = await seedUser(app, {
+      fullName: 'Bob Jones',
+      email: 'bob@example.com',
+    });
 
     await request(app.getHttpServer())
       .delete(`/api/v1/users/${target.id}`)
@@ -293,7 +300,7 @@ describe('Users API (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/login')
-      .send({ username: target.username, password: target.password })
+      .send({ email: target.email, password: target.password })
       .expect(401);
 
     await request(app.getHttpServer())
@@ -324,8 +331,11 @@ describe('Users API (e2e)', () => {
 
   it('forbids non-admins from delete and reset endpoints', async () => {
     const admin = await seedAdmin();
-    const user = await seedUser(app, { username: 'bob' });
-    const token = await loginAs(app, user.username, user.password);
+    const user = await seedUser(app, {
+      fullName: 'Bob Jones',
+      email: 'bob@example.com',
+    });
+    const token = await loginAs(app, user.email, user.password);
 
     await request(app.getHttpServer())
       .delete(`/api/v1/users/${admin.id}`)
