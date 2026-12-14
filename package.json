@@ -1,0 +1,27 @@
+{
+  "name": "scaffolding-project",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "yarn@4.19.0",
+  "engines": {
+    "node": ">=22.22"
+  },
+  "scripts": {
+    "postinstall": "./scripts/install.sh",
+    "install:all": "./scripts/install.sh",
+    "dev": "./scripts/dev.sh",
+    "start": "./scripts/dev.sh",
+    "build": "yarn --cwd backend build && yarn --cwd frontend build",
+    "lint": "yarn --cwd backend lint && yarn --cwd frontend lint",
+    "test": "yarn --cwd backend test",
+    "test:e2e": "yarn --cwd backend test:e2e",
+    "admin:create": "yarn --cwd backend admin:create",
+    "db:up": "docker compose up -d --wait postgres",
+    "db:down": "docker compose down",
+    "db:migrate": "yarn --cwd backend db:migrate",
+    "db:migrate:dev": "yarn --cwd backend db:migrate:dev",
+    "db:migrate:revert": "yarn --cwd backend db:migrate:revert",
+    "db:reset": "docker compose down -v && docker compose up -d --wait postgres && yarn --cwd backend db:migrate",
+    "init:project": "./scripts/init.sh"
+  }
+}
