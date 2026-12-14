@@ -9,6 +9,7 @@ import {
 import { AuthScreen } from './auth/AuthScreen';
 import { ErrorAlert } from './auth/ErrorAlert';
 import { toErrorState, type ErrorState } from './auth/errors';
+import { AdminQuotesPage } from './quotes/AdminQuotesPage';
 import { QuoteDetailPage } from './quotes/QuoteDetailPage';
 import { QuoteFormPage } from './quotes/QuoteFormPage';
 import { QuotesListPage } from './quotes/QuotesListPage';
@@ -172,6 +173,11 @@ function AppLayout({ user, onLogout }: { user: User; onLogout: () => void }) {
               <NavLink className={navLinkClass} to="/quotes">
                 My quotes
               </NavLink>
+              {user.role === 'admin' && (
+                <NavLink className={navLinkClass} to="/admin/quotes">
+                  All quotes
+                </NavLink>
+              )}
             </div>
             <div className="d-flex align-items-center gap-3">
               <span className="text-muted small">
@@ -193,6 +199,15 @@ function AppLayout({ user, onLogout }: { user: User; onLogout: () => void }) {
         <Route element={<QuoteFormPage user={user} />} path="/" />
         <Route element={<QuotesListPage />} path="/quotes" />
         <Route element={<QuoteDetailPage />} path="/quotes/:id" />
+        {user.role === 'admin' && (
+          <>
+            <Route element={<AdminQuotesPage />} path="/admin/quotes" />
+            <Route
+              element={<QuoteDetailPage admin />}
+              path="/admin/quotes/:id"
+            />
+          </>
+        )}
         <Route element={<NotFoundPage />} path="*" />
       </Routes>
     </>

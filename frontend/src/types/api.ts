@@ -7,6 +7,8 @@
 // - src/quotes/contracts/create-quote.request.ts
 // - src/quotes/contracts/quote.response.ts
 // - src/quotes/contracts/quote-list.response.ts
+// - src/quotes/contracts/admin-quote.response.ts
+// - src/quotes/contracts/admin-quote-list.response.ts
 // Keep these definitions in sync manually.
 
 export type Role = 'admin' | 'user';
@@ -36,6 +38,7 @@ export interface LoginResponse {
   accessToken: string;
   tokenType: 'Bearer';
   expiresIn: number;
+  role: Role;
   user: User;
 }
 
@@ -78,4 +81,18 @@ export interface Quote {
 
 export interface QuoteListResponse {
   results: Quote[];
+}
+
+export interface QuoteOwner {
+  id: string;
+  fullName: string;
+  email: string;
+}
+
+export interface AdminQuote extends Quote {
+  owner: QuoteOwner;
+}
+
+export interface AdminQuoteListResponse {
+  results: AdminQuote[];
 }
