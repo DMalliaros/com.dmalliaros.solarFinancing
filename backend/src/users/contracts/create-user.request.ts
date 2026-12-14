@@ -1,7 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, type TransformFnParams } from 'class-transformer';
-import { IsEmail, IsEnum, IsString, Length, MaxLength } from 'class-validator';
-import { Role } from '../domain/role.js';
+import { IsEmail, IsString, Length, MaxLength } from 'class-validator';
 import {
   PASSWORD_MAX_BYTES,
   PASSWORD_MIN_LENGTH,
@@ -42,12 +41,4 @@ export class CreateUserRequest {
   })
   @IsPassword()
   password!: string;
-
-  @ApiProperty({
-    description: 'Role assigned to the user',
-    enum: Role,
-    example: Role.User,
-  })
-  @IsEnum(Role)
-  role!: Role;
 }
