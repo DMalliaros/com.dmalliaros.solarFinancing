@@ -1,4 +1,5 @@
 import type {
+  AdminQuoteListResponse,
   ChangePasswordInput,
   CreateQuoteInput,
   LoginInput,
@@ -141,6 +142,14 @@ export function createQuote(input: CreateQuoteInput): Promise<Quote> {
 
 export function listQuotes(): Promise<QuoteListResponse> {
   return request<QuoteListResponse>('/v1/quotes');
+}
+
+export function listAdminQuotes(
+  search?: string,
+): Promise<AdminQuoteListResponse> {
+  const trimmed = search?.trim();
+  const query = trimmed ? `?search=${encodeURIComponent(trimmed)}` : '';
+  return request<AdminQuoteListResponse>(`/v1/quotes/admin${query}`);
 }
 
 export function getQuote(id: string): Promise<Quote> {
