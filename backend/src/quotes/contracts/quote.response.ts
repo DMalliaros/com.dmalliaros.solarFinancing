@@ -102,22 +102,26 @@ export class QuoteResponse {
   expiresAt!: Date;
 
   static from(quote: Quote): QuoteResponse {
-    const response = new QuoteResponse();
-    response.id = quote.id;
-    response.currency = quote.currency;
-    response.address = quote.address;
-    response.monthlyConsumptionKwh = quote.monthlyConsumptionKwh;
-    response.systemSizeKw = quote.systemSizeKw;
-    response.downPayment = quote.downPayment;
-    response.systemPrice = quote.systemPrice;
-    response.principal = quote.principal;
-    response.riskBand = quote.riskBand;
-    response.apr = quote.apr;
-    response.offers = quote.offers.map((offer) =>
-      QuoteOfferResponse.from(offer),
-    );
-    response.createdAt = quote.createdAt;
-    response.expiresAt = quote.expiresAt;
-    return response;
+    return populateQuoteResponse(new QuoteResponse(), quote);
   }
+}
+
+export function populateQuoteResponse<T extends QuoteResponse>(
+  response: T,
+  quote: Quote,
+): T {
+  response.id = quote.id;
+  response.currency = quote.currency;
+  response.address = quote.address;
+  response.monthlyConsumptionKwh = quote.monthlyConsumptionKwh;
+  response.systemSizeKw = quote.systemSizeKw;
+  response.downPayment = quote.downPayment;
+  response.systemPrice = quote.systemPrice;
+  response.principal = quote.principal;
+  response.riskBand = quote.riskBand;
+  response.apr = quote.apr;
+  response.offers = quote.offers.map((offer) => QuoteOfferResponse.from(offer));
+  response.createdAt = quote.createdAt;
+  response.expiresAt = quote.expiresAt;
+  return response;
 }
