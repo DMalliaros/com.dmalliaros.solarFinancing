@@ -20,6 +20,7 @@ describe('configuration profiles', () => {
     expect(config.auth.jwt.issuer).toBe('scaffolding-api');
     expect(config.auth.jwt.audience).toBe('scaffolding-web');
     expect(config.auth.jwt.accessTtlSeconds).toBe(900);
+    expect(config.quotes.expirationDays).toBe(7);
   });
 
   it('normalizes NODE_ENV casing for profile selection and nodeEnv', () => {
@@ -57,6 +58,7 @@ describe('configuration profiles', () => {
       expect(config.auth.jwt.issuer).toBe('scaffolding-api-staging');
       expect(config.auth.jwt.audience).toBe('scaffolding-web-staging');
       expect(config.auth.jwt.accessTtlSeconds).toBe(3600);
+      expect(config.quotes.expirationDays).toBe(7);
       expect(config.app.swaggerEnabled).toBe(true);
     }
   });
@@ -80,12 +82,14 @@ describe('configuration profiles', () => {
       SWAGGER_ENABLED: 'true',
       LOG_LEVEL: 'debug',
       DATABASE_URL: 'postgres://u:p@db.example/app?sslmode=require',
+      QUOTE_EXPIRATION_DAYS: '14',
     });
 
     expect(config.app.port).toBe(4200);
     expect(config.app.corsOrigins).toEqual(['http://a.test', 'http://b.test']);
     expect(config.app.swaggerEnabled).toBe(true);
     expect(config.app.logLevel).toBe('debug');
+    expect(config.quotes.expirationDays).toBe(14);
     expect(config.database.url).toBe(
       'postgres://u:p@db.example/app?sslmode=require',
     );
@@ -103,6 +107,7 @@ describe('configuration profiles', () => {
     expect(config.app.logLevel).toBe('silent');
     expect(config.app.nodeEnv).toBe('test');
     expect(config.database.url).toBe(DATABASE_URL);
+    expect(config.quotes.expirationDays).toBe(7);
   });
 
   it('requires DATABASE_URL', () => {
@@ -126,5 +131,26 @@ describe('configuration profiles', () => {
         SWAGGER_ENABLED: 'maybe',
       }),
     ).toThrow(/SWAGGER_ENABLED/);
+    expect(() =>
+      loadConfiguration({
+        JWT_SECRET,
+        DATABASE_URL,
+        QUOTE_EXPIRATION_DAYS: '0',
+      }),
+    ).toThrow(/QUOTE_EXPIRATION_DAYS/);
+    expect(() =>
+      loadConfiguration({
+        JWT_SECRET,
+        DATABASE_URL,
+        QUOTE_EXPIRATION_DAYS: '1.5',
+      }),
+    ).toThrow(/QUOTE_EXPIRATION_DAYS/);
+    expect(() =>
+      loadConfiguration({
+        JWT_SECRET,
+        DATABASE_URL,
+        QUOTE_EXPIRATION_DAYS: 'week',
+      }),
+    ).toThrow(/QUOTE_EXPIRATION_DAYS/);
   });
 });

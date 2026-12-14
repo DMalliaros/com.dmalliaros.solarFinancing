@@ -22,6 +22,9 @@ export function createTestConfiguration(databaseUrl: string): Configuration {
         accessTtlSeconds: 3600,
       },
     },
+    quotes: {
+      expirationDays: 7,
+    },
     database: {
       url: databaseUrl,
     },

@@ -109,8 +109,13 @@ describe('Quotes API (e2e)', () => {
         },
       ],
       createdAt: expect.any(String),
+      expiresAt: expect.any(String),
     });
     expect(created.body).not.toHaveProperty('ownerId');
+    expect(
+      new Date(created.body.expiresAt).getTime() -
+        new Date(created.body.createdAt).getTime(),
+    ).toBe(7 * 24 * 60 * 60 * 1000);
 
     const fetched = await request(app.getHttpServer())
       .get(`/api/v1/quotes/${created.body.id}`)

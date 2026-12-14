@@ -1,8 +1,13 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import {
+  CONFIGURATION,
+  type Configuration,
+} from '../../config/configuration.js';
 import {
   createQuote,
   type CreateQuoteInput,
@@ -14,11 +19,16 @@ import type { QuotesService } from './quotes.service.js';
 
 @Injectable()
 export class QuotesServiceImpl implements QuotesService {
-  constructor(private readonly quotes: QuoteRepository) {}
+  constructor(
+    private readonly quotes: QuoteRepository,
+    @Inject(CONFIGURATION) private readonly config: Configuration,
+  ) {}
 
   async create(ownerId: string, input: CreateQuoteInput): Promise<Quote> {
     try {
-      const quote = createQuote(ownerId, input);
+      const quote = createQuote(ownerId, input, {
+        expirationDays: this.config.quotes.expirationDays,
+      });
       await this.quotes.save(quote);
       return quote;
     } catch (error) {

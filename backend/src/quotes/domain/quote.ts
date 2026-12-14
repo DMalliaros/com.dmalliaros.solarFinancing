@@ -19,6 +19,7 @@ export interface Quote {
   apr: number;
   offers: QuoteOffer[];
   createdAt: Date;
+  expiresAt: Date;
 }
 
 export interface CreateQuoteInput {
@@ -28,11 +29,19 @@ export interface CreateQuoteInput {
   downPayment?: number;
 }
 
+export interface CreateQuoteOptions {
+  expirationDays: number;
+  now?: Date;
+}
+
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+
 export function createQuote(
   ownerId: string,
   input: CreateQuoteInput,
-  now: Date = new Date(),
+  options: CreateQuoteOptions,
 ): Quote {
+  const now = options.now ?? new Date();
   const downPayment = input.downPayment ?? 0;
   const pricing = calculateQuotePricing({
     monthlyConsumptionKwh: input.monthlyConsumptionKwh,
@@ -49,5 +58,8 @@ export function createQuote(
     downPayment,
     ...pricing,
     createdAt: now,
+    expiresAt: new Date(
+      now.getTime() + options.expirationDays * MILLISECONDS_PER_DAY,
+    ),
   };
 }

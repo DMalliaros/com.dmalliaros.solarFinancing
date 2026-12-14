@@ -44,12 +44,16 @@ describe('TypeOrmQuoteRepository', () => {
   }
 
   function buildQuote(ownerId: string, address: string): Quote {
-    return createQuote(ownerId, {
-      address,
-      monthlyConsumptionKwh: 500,
-      systemSizeKw: 5,
-      downPayment: 1000,
-    });
+    return createQuote(
+      ownerId,
+      {
+        address,
+        monthlyConsumptionKwh: 500,
+        systemSizeKw: 5,
+        downPayment: 1000,
+      },
+      { expirationDays: 7 },
+    );
   }
 
   it('persists and reads quotes scoped to their owner', async () => {

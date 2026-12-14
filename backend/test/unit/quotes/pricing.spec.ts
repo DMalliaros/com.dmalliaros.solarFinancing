@@ -128,7 +128,7 @@ describe('quote pricing', () => {
         monthlyConsumptionKwh: 450,
         systemSizeKw: 4,
       },
-      now,
+      { expirationDays: 7, now },
     );
 
     expect(quote.id).toMatch(/^[0-9a-f-]{36}$/);
@@ -140,6 +140,7 @@ describe('quote pricing', () => {
     expect(quote.principal).toBe(4800);
     expect(quote.riskBand).toBe('A');
     expect(quote.createdAt).toBe(now);
+    expect(quote.expiresAt).toEqual(new Date('2026-12-21T10:00:00.000Z'));
     expect(quote.offers).toHaveLength(3);
   });
 });

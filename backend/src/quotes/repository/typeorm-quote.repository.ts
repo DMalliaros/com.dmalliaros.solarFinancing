@@ -40,6 +40,7 @@ export class TypeOrmQuoteRepository implements QuoteRepository {
       apr: quote.apr.toFixed(2),
       offers: quote.offers,
       createdAt: quote.createdAt.toISOString(),
+      expiresAt: quote.expiresAt.toISOString(),
     });
   }
 }
@@ -59,5 +60,6 @@ function toQuote(row: QuoteEntity): Quote {
     apr: Number(row.apr),
     offers: row.offers,
     createdAt: row.createdAt,
+    expiresAt: row.expiresAt,
   };
 }

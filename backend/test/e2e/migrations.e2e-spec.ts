@@ -82,6 +82,7 @@ describe('TypeORM migrations', () => {
       'apr',
       'offers',
       'created_at',
+      'expires_at',
     ]);
 
     const checks = await dataSource.query<{ conname: string }[]>(
@@ -121,20 +122,20 @@ describe('TypeORM migrations', () => {
 
     await expect(
       dataSource.query(
-        `INSERT INTO quotes ("id", "owner_id", "address", "monthly_consumption_kwh", "system_size_kw", "down_payment", "system_price", "principal", "risk_band", "apr", "offers", "created_at") VALUES ($1, $2, 'orphan', 500, 5, 0, 6000, 6000, 'A', 6.9, '[]', now())`,
+        `INSERT INTO quotes ("id", "owner_id", "address", "monthly_consumption_kwh", "system_size_kw", "down_payment", "system_price", "principal", "risk_band", "apr", "offers", "created_at", "expires_at") VALUES ($1, $2, 'orphan', 500, 5, 0, 6000, 6000, 'A', 6.9, '[]', now(), now() + INTERVAL '7 days')`,
         [quoteId, '00000000-0000-4000-8000-000000000099'],
       ),
     ).rejects.toMatchObject({ code: '23503' });
 
     await expect(
       dataSource.query(
-        `INSERT INTO quotes ("id", "owner_id", "address", "monthly_consumption_kwh", "system_size_kw", "down_payment", "system_price", "principal", "risk_band", "apr", "offers", "created_at") VALUES ($1, $2, 'bad-band', 500, 5, 0, 6000, 6000, 'D', 6.9, '[]', now())`,
+        `INSERT INTO quotes ("id", "owner_id", "address", "monthly_consumption_kwh", "system_size_kw", "down_payment", "system_price", "principal", "risk_band", "apr", "offers", "created_at", "expires_at") VALUES ($1, $2, 'bad-band', 500, 5, 0, 6000, 6000, 'D', 6.9, '[]', now(), now() + INTERVAL '7 days')`,
         [quoteId, ownerId],
       ),
     ).rejects.toMatchObject({ code: '23514' });
 
     await dataSource.query(
-      `INSERT INTO quotes ("id", "owner_id", "address", "monthly_consumption_kwh", "system_size_kw", "down_payment", "system_price", "principal", "risk_band", "apr", "offers", "created_at") VALUES ($1, $2, 'owned', 500, 5, 0, 6000, 6000, 'A', 6.9, '[]', now())`,
+      `INSERT INTO quotes ("id", "owner_id", "address", "monthly_consumption_kwh", "system_size_kw", "down_payment", "system_price", "principal", "risk_band", "apr", "offers", "created_at", "expires_at") VALUES ($1, $2, 'owned', 500, 5, 0, 6000, 6000, 'A', 6.9, '[]', now(), now() + INTERVAL '7 days')`,
       [quoteId, ownerId],
     );
 

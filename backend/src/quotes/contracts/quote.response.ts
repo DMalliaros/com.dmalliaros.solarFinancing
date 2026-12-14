@@ -93,6 +93,14 @@ export class QuoteResponse {
   })
   createdAt!: Date;
 
+  @ApiProperty({
+    description: 'The date and time when the quote expires',
+    example: '2026-12-21T00:00:00.000Z',
+    format: 'date-time',
+    type: Date,
+  })
+  expiresAt!: Date;
+
   static from(quote: Quote): QuoteResponse {
     const response = new QuoteResponse();
     response.id = quote.id;
@@ -109,6 +117,7 @@ export class QuoteResponse {
       QuoteOfferResponse.from(offer),
     );
     response.createdAt = quote.createdAt;
+    response.expiresAt = quote.expiresAt;
     return response;
   }
 }

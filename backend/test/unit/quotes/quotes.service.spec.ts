@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Quote } from '../../../src/quotes/domain/quote.js';
 import { QuoteRepository } from '../../../src/quotes/repository/quote.repository.js';
 import { QuotesServiceImpl } from '../../../src/quotes/service/quotes.service.impl.js';
+import { createTestConfiguration } from '../../support/configuration.js';
 
 const OWNER_ID = '00000000-0000-4000-8000-000000000001';
 const OTHER_OWNER_ID = '00000000-0000-4000-8000-000000000002';
@@ -36,10 +37,23 @@ const INPUT = {
   downPayment: 1000,
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function createService(
+  repository: QuoteRepository,
+  expirationDays = 7,
+): QuotesServiceImpl {
+  const config = createTestConfiguration(
+    'postgres://user:pass@localhost:5432/db',
+  );
+  config.quotes.expirationDays = expirationDays;
+  return new QuotesServiceImpl(repository, config);
+}
+
 describe('QuotesServiceImpl', () => {
   it('creates and stores a quote for the owner', async () => {
     const repository = new InMemoryQuoteRepository();
-    const service = new QuotesServiceImpl(repository);
+    const service = createService(repository);
 
     const quote = await service.create(OWNER_ID, INPUT);
 
@@ -47,6 +61,9 @@ describe('QuotesServiceImpl', () => {
     expect(quote.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(quote.createdAt).toBeInstanceOf(Date);
     expect(quote.createdAt.getTime()).not.toBeNaN();
+    expect(quote.expiresAt.getTime() - quote.createdAt.getTime()).toBe(
+      7 * DAY_MS,
+    );
     expect(quote.offers).toHaveLength(3);
     await expect(service.getForOwner(OWNER_ID, quote.id)).resolves.toEqual(
       quote,
@@ -54,8 +71,18 @@ describe('QuotesServiceImpl', () => {
     await expect(service.list(OWNER_ID)).resolves.toEqual([quote]);
   });
 
+  it('uses the configured expiration window', async () => {
+    const service = createService(new InMemoryQuoteRepository(), 14);
+
+    const quote = await service.create(OWNER_ID, INPUT);
+
+    expect(quote.expiresAt.getTime() - quote.createdAt.getTime()).toBe(
+      14 * DAY_MS,
+    );
+  });
+
   it('rejects a down payment that covers the whole system price', async () => {
-    const service = new QuotesServiceImpl(new InMemoryQuoteRepository());
+    const service = createService(new InMemoryQuoteRepository());
 
     await expect(
       service.create(OWNER_ID, { ...INPUT, downPayment: 6000 }),
@@ -63,7 +90,7 @@ describe('QuotesServiceImpl', () => {
   });
 
   it('hides quotes from other owners and reports missing quotes as not found', async () => {
-    const service = new QuotesServiceImpl(new InMemoryQuoteRepository());
+    const service = createService(new InMemoryQuoteRepository());
     const quote = await service.create(OWNER_ID, INPUT);
 
     await expect(
@@ -91,12 +118,14 @@ describe('QuotesServiceImpl', () => {
       apr: 8.9,
       offers: [],
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      expiresAt: new Date('2026-01-08T00:00:00.000Z'),
     };
     const newer: Quote = {
       ...older,
       id: '00000000-0000-4000-8000-000000000011',
       address: 'Newer',
       createdAt: new Date('2026-01-02T00:00:00.000Z'),
+      expiresAt: new Date('2026-01-09T00:00:00.000Z'),
     };
     const other: Quote = {
       ...older,
@@ -104,12 +133,13 @@ describe('QuotesServiceImpl', () => {
       ownerId: OTHER_OWNER_ID,
       address: 'Other',
       createdAt: new Date('2026-01-03T00:00:00.000Z'),
+      expiresAt: new Date('2026-01-10T00:00:00.000Z'),
     };
     await repository.save(older);
     await repository.save(newer);
     await repository.save(other);
 
-    const service = new QuotesServiceImpl(repository);
+    const service = createService(repository);
 
     const listed = await service.list(OWNER_ID);
     expect(listed.map((quote) => quote.address)).toEqual(['Newer', 'Older']);

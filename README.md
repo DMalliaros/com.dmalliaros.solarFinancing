@@ -146,8 +146,9 @@ Configuration is loaded once from one of two profile files in `backend/src/confi
 | Auth provider | `local` | `local` |
 | Swagger default | `true` | `false` |
 | Log level default | `info` (`silent` when `NODE_ENV=test`) | `info` |
+| Quote expiration | 7 days | 7 days |
 
-Bcrypt rounds, JWT issuer/audience/TTL, auth provider, and the Swagger default are profile settings, not environment variables. Secrets (`JWT_SECRET`, `DATABASE_URL` credentials) are supplied through the environment.
+Bcrypt rounds, JWT issuer/audience/TTL, auth provider, and the Swagger default are profile settings, not environment variables. Quote expiration defaults to 7 days in both profiles and can be overridden with `QUOTE_EXPIRATION_DAYS`. Secrets (`JWT_SECRET`, `DATABASE_URL` credentials) are supplied through the environment.
 
 ### Authentication and authorization
 
@@ -200,6 +201,7 @@ Start from `backend/.env.example`.
 | `CORS_ORIGIN` | unset | Comma-separated allowed origins; CORS is off when unset |
 | `DATABASE_URL` | `postgres://solar_financing:solar_financing@localhost:5432/solar_financing` | Postgres connection string; matches Compose. Append `?sslmode=require` when the database requires TLS. |
 | `SWAGGER_ENABLED` | profile default (`true` staging, `false` production) | Serve `/api/docs` |
+| `QUOTE_EXPIRATION_DAYS` | `7` | Number of days a quote remains valid after creation |
 | `ADMIN_USERNAME` | none | Bootstrap CLI only (`yarn admin:create`) |
 | `ADMIN_EMAIL` | none | Bootstrap CLI only |
 | `ADMIN_PASSWORD` | none | Bootstrap CLI only; never committed or persisted in `.env` |
@@ -228,7 +230,7 @@ Both apps commit `.env.example`; `.env` files are gitignored.
 - PostgreSQL through TypeORM's `DataSource` and repositories. `synchronize` is always off; entities are the schema source of truth.
 - `DatabaseModule` is global: it wires `TypeOrmModule.forRootAsync` from the injected `Configuration` (`DATABASE_URL`), sets `retryAttempts: 1`, and closes the DataSource on shutdown.
 - `users` stores identity, bcrypt hash, role, `must_change_password`, timestamps, and `deleted_at`; partial unique indexes enforce username/email uniqueness among active users only.
-- `quotes` stores the request inputs (`address`, `monthly_consumption_kwh`, `system_size_kw`, `down_payment`), the currency (`EUR`), the calculated `system_price`, `principal`, `risk_band`, `apr`, the three-offer `offers` JSONB snapshot, `created_at`, and `owner_id` (foreign key to `users` with `ON DELETE CASCADE`, indexed). Every read filters by the JWT owner. The historical scaffold migrations that created `notes` remain in history; the `DropNotes` migration removes the table.
+- `quotes` stores the request inputs (`address`, `monthly_consumption_kwh`, `system_size_kw`, `down_payment`), the currency (`EUR`), the calculated `system_price`, `principal`, `risk_band`, `apr`, the three-offer `offers` JSONB snapshot, `created_at`, `expires_at`, and `owner_id` (foreign key to `users` with `ON DELETE CASCADE`, indexed). Every read filters by the JWT owner.
 - Migrations are TypeScript classes in `backend/src/database/migrations/`, registered in `migrations/index.ts` and committed.
 - Generate migrations with `yarn db:migrate:dev src/database/migrations/<Name>`, apply them with `yarn db:migrate`, and revert the latest with `yarn db:migrate:revert`. The TypeORM CLI runs through `tsx` because the backend is ESM, using the entrypoint in `backend/scripts/typeorm-data-source.ts` (kept outside `src/` and not compiled into `dist/`). The app and tests use the side-effect-free `createDataSourceOptions()` helper in `src/database/data-source.ts`.
 - Local Postgres runs in Docker Compose (`compose.yaml`, `postgres:18-alpine`). The volume targets `/var/lib/postgresql`, the Postgres 18+ path; use `/var/lib/postgresql/data` for 17 and earlier.
@@ -328,7 +330,7 @@ yarn --cwd frontend build
 ```
 
 - **Frontend:** serve `frontend/dist`; set `VITE_API_BASE_URL` to the API URL at build time. The current UI does not yet handle authentication and will receive `401` from the protected API until the follow-up spec lands.
-- **Backend:** start with `node backend/dist/main.js`; set `NODE_ENV=production` (or `staging`) to select the profile, provide `JWT_SECRET` (at least 32 characters, distinct per environment), `DATABASE_URL` (append `?sslmode=require` when TLS is required), and `CORS_ORIGIN` as appropriate. `PORT`, `LOG_LEVEL`, and `SWAGGER_ENABLED` are optional overrides.
+- **Backend:** start with `node backend/dist/main.js`; set `NODE_ENV=production` (or `staging`) to select the profile, provide `JWT_SECRET` (at least 32 characters, distinct per environment), `DATABASE_URL` (append `?sslmode=require` when TLS is required), and `CORS_ORIGIN` as appropriate. `PORT`, `LOG_LEVEL`, `SWAGGER_ENABLED`, and `QUOTE_EXPIRATION_DAYS` are optional overrides.
 - **Secrets:** inject `JWT_SECRET` and database credentials through the platform's secret store; never commit them or reuse the development placeholder. Bcrypt hashes require no key.
 - **TLS:** serve the API over HTTPS; bearer tokens must not travel over plain HTTP.
 - **Database:** provide a PostgreSQL database in production; do not use the development Compose credentials. Migrations run as an explicit deploy step, not at app startup, so the runtime database role does not need DDL privileges.

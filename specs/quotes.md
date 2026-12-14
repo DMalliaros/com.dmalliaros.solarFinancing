@@ -107,6 +107,7 @@ Table `quotes` (PostgreSQL, owned by a committed TypeORM migration):
 | `apr` | `numeric(5,2)` NOT NULL | Base APR percent |
 | `offers` | `jsonb` NOT NULL | Snapshot of the three offers |
 | `created_at` | `timestamptz` NOT NULL | Creation timestamp |
+| `expires_at` | `timestamptz` NOT NULL | Expiration timestamp (`created_at` + configured expiration days) |
 
 `offers` is stored as a JSONB snapshot because offers are immutable value
 objects that belong to a quote; there is no independent offer lifecycle or
@@ -116,9 +117,14 @@ Quotes are strictly owner-scoped: every read filters by `owner_id` from the JWT.
 Admins do not get cross-user access. A quote belonging to another user is
 reported as `404` (not `403`) to avoid leaking its existence.
 
-In the domain and response contracts `createdAt` is a `Date`. It is converted
-to an ISO string only at the persistence boundary; Nest serializes the `Date`
-to an ISO 8601 string in the HTTP JSON response.
+In the domain and response contracts `createdAt` and `expiresAt` are `Date`
+values. They are converted to ISO strings only at the persistence boundary;
+Nest serializes the `Date` values to ISO 8601 strings in the HTTP JSON response.
+
+Quote validity is configurable through `Configuration.quotes.expirationDays`
+(default `7` days in both staging and production profiles, overridable with the
+`QUOTE_EXPIRATION_DAYS` environment variable). `expiresAt` is computed once at
+creation as `createdAt + expirationDays` and stored on the quote.
 
 ## 4. API
 
@@ -157,7 +163,8 @@ Response `201`:
     { "termYears": 10, "apr": 6.9, "principalUsed": 5000, "monthlyPayment": 57.8 },
     { "termYears": 15, "apr": 6.9, "principalUsed": 5000, "monthlyPayment": 44.66 }
   ],
-  "createdAt": "2026-12-14T00:00:00.000Z"
+  "createdAt": "2026-12-14T00:00:00.000Z",
+  "expiresAt": "2026-12-21T00:00:00.000Z"
 }
 ```
 
@@ -204,11 +211,11 @@ in `createDataSourceOptions()`. The module follows the existing
 
 ### Migrations
 
-1. `DropNotes1797266452385` — drops the `notes` table (including its owner FK
-   and index) created by the historical scaffold migrations; reversible by
-   recreating the table.
-2. `CreateQuotes1797266452386` — creates `quotes`, its risk-band check
-   constraint, owner FK (`ON DELETE CASCADE`), and `IX_quotes_owner_id`.
+1. `AddUsers1797244201560` — creates the `users` table and active-user unique
+   indexes.
+2. `CreateQuotes1797266452386` — creates `quotes` (including `expires_at`), its
+   risk-band check constraint, owner FK (`ON DELETE CASCADE`), and
+   `IX_quotes_owner_id`.
 
 ## 6. Decisions and open questions
 
@@ -222,13 +229,11 @@ Decisions made so far (revisit if product requirements change):
 - **Offers storage:** JSONB snapshot on `quotes`.
 - **Ownership:** owner-only reads; another user's quote returns `404`.
 - **Retrieval:** `GET /api/v1/quotes/:id` plus `GET /api/v1/quotes` list.
-- **Notes cleanup:** untracked `src/notes` copy, notes tests, routes, docs, and
-  template `notes` database credentials are removed; the old migrations remain
-  in history and a new migration drops the table.
+- **Notes cleanup:** the notes feature, tests, routes, docs, and template
+  `notes` database credentials are removed from the backend.
 
 Open questions for later:
 
-- Should quotes have an expiry / validity window?
 - Should users be able to lock an offer, or is a quote purely informational?
 - Should `downPayment === systemPrice` be allowed as a 0-payment quote?
 - Will currency become a request field or per-market configuration?

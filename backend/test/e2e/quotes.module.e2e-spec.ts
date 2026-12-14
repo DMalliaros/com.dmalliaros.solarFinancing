@@ -50,6 +50,9 @@ describe('QuotesModule', () => {
         downPayment: 1000,
       });
 
+      expect(quote.expiresAt.getTime() - quote.createdAt.getTime()).toBe(
+        7 * 24 * 60 * 60 * 1000,
+      );
       await expect(service.getForOwner(ownerId, quote.id)).resolves.toEqual(
         quote,
       );
