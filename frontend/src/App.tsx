@@ -200,7 +200,13 @@ function AppLayout({ user, onLogout }: { user: User; onLogout: () => void }) {
         <Route element={<QuotesListPage />} path="/quotes" />
         <Route element={<QuoteDetailPage />} path="/quotes/:id" />
         {user.role === 'admin' && (
-          <Route element={<AdminQuotesPage />} path="/admin/quotes" />
+          <>
+            <Route element={<AdminQuotesPage />} path="/admin/quotes" />
+            <Route
+              element={<QuoteDetailPage admin />}
+              path="/admin/quotes/:id"
+            />
+          </>
         )}
         <Route element={<NotFoundPage />} path="*" />
       </Routes>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { getQuote } from '../api';
+import { getQuote, listAdminQuotes } from '../api';
 import { ErrorAlert } from '../auth/ErrorAlert';
 import { toErrorState, type ErrorState } from '../auth/errors';
 import type { Quote } from '../types/api';
@@ -18,7 +18,7 @@ interface QuoteLocationState {
   created?: boolean;
 }
 
-export function QuoteDetailPage() {
+export function QuoteDetailPage({ admin = false }: { admin?: boolean }) {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const state = location.state as QuoteLocationState | null;
@@ -27,6 +27,7 @@ export function QuoteDetailPage() {
 
   return (
     <QuoteDetailContent
+      admin={admin}
       created={created}
       id={id}
       key={id ?? 'missing'}
@@ -36,10 +37,12 @@ export function QuoteDetailPage() {
 }
 
 function QuoteDetailContent({
+  admin,
   id,
   stateQuote,
   created,
 }: {
+  admin: boolean;
   id?: string;
   stateQuote: Quote | null;
   created: boolean;
@@ -54,8 +57,14 @@ function QuoteDetailContent({
     }
 
     let active = true;
+    const loadQuote = admin
+      ? listAdminQuotes().then(
+          (response) =>
+            response.results.find((candidate) => candidate.id === id) ?? null,
+        )
+      : getQuote(id);
 
-    getQuote(id)
+    loadQuote
       .then((loadedQuote) => {
         if (active) {
           setQuote(loadedQuote);
@@ -73,7 +82,10 @@ function QuoteDetailContent({
     return () => {
       active = false;
     };
-  }, [id, stateQuote]);
+  }, [admin, id, stateQuote]);
+
+  const backTo = admin ? '/admin/quotes' : '/quotes';
+  const backLabel = admin ? 'Back to all quotes' : 'Back to my quotes';
 
   if (loading) {
     return (
@@ -90,8 +102,8 @@ function QuoteDetailContent({
       <main className="container py-4" style={{ maxWidth: '860px' }}>
         <div className="d-flex justify-content-between align-items-center mb-3">
           <h1 className="h3 mb-0">Quote details</h1>
-          <Link className="btn btn-outline-secondary btn-sm" to="/quotes">
-            Back to my quotes
+          <Link className="btn btn-outline-secondary btn-sm" to={backTo}>
+            {backLabel}
           </Link>
         </div>
         {error ? (
@@ -110,12 +122,14 @@ function QuoteDetailContent({
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h1 className="h3 mb-0">Quote details</h1>
         <div className="d-flex flex-wrap gap-2">
-          <Link className="btn btn-outline-secondary btn-sm" to="/quotes">
-            Back to my quotes
+          <Link className="btn btn-outline-secondary btn-sm" to={backTo}>
+            {backLabel}
           </Link>
-          <Link className="btn btn-primary btn-sm" to="/">
-            Get another quote
-          </Link>
+          {!admin && (
+            <Link className="btn btn-primary btn-sm" to="/">
+              Get another quote
+            </Link>
+          )}
         </div>
       </div>
 
