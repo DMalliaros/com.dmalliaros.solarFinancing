@@ -17,10 +17,11 @@ export class TypeOrmQuoteRepository implements QuoteRepository {
     return row ? toQuote(row) : null;
   }
 
-  async findAllByOwner(ownerId: string): Promise<Quote[]> {
+  async findAllByOwner(ownerId: string, limit: number): Promise<Quote[]> {
     const rows = await this.quotes.find({
       where: { ownerId },
       order: { createdAt: 'DESC' },
+      take: limit,
     });
     return rows.map(toQuote);
   }

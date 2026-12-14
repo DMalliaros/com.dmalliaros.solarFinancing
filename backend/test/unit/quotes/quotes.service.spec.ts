@@ -19,10 +19,11 @@ class InMemoryQuoteRepository extends QuoteRepository {
     );
   }
 
-  async findAllByOwner(ownerId: string): Promise<Quote[]> {
+  async findAllByOwner(ownerId: string, limit: number): Promise<Quote[]> {
     return this.quotes
       .filter((quote) => quote.ownerId === ownerId)
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, limit);
   }
 
   async save(quote: Quote): Promise<void> {
@@ -143,5 +144,35 @@ describe('QuotesServiceImpl', () => {
 
     const listed = await service.list(OWNER_ID);
     expect(listed.map((quote) => quote.address)).toEqual(['Newer', 'Older']);
+  });
+
+  it('returns only the latest 50 quotes', async () => {
+    const repository = new InMemoryQuoteRepository();
+    const baseTime = new Date('2026-01-01T00:00:00.000Z').getTime();
+    for (let index = 0; index < 55; index += 1) {
+      await repository.save({
+        id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+        ownerId: OWNER_ID,
+        address: `Quote ${index}`,
+        monthlyConsumptionKwh: 300,
+        systemSizeKw: 4,
+        downPayment: 0,
+        currency: 'EUR',
+        systemPrice: 4800,
+        principal: 4800,
+        riskBand: 'B',
+        apr: 8.9,
+        offers: [],
+        createdAt: new Date(baseTime + index * 1000),
+        expiresAt: new Date(baseTime + index * 1000 + 7 * DAY_MS),
+      });
+    }
+
+    const service = createService(repository);
+    const listed = await service.list(OWNER_ID);
+
+    expect(listed).toHaveLength(50);
+    expect(listed[0].address).toBe('Quote 54');
+    expect(listed[49].address).toBe('Quote 5');
   });
 });

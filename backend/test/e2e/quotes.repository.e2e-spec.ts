@@ -75,9 +75,38 @@ describe('TypeOrmQuoteRepository', () => {
     await expect(
       repository.findByIdForOwner(randomUUID(), ownerId),
     ).resolves.toBeNull();
-    await expect(repository.findAllByOwner(ownerId)).resolves.toEqual([quote]);
-    await expect(repository.findAllByOwner(otherOwnerId)).resolves.toEqual([
+    await expect(repository.findAllByOwner(ownerId, 50)).resolves.toEqual([
+      quote,
+    ]);
+    await expect(repository.findAllByOwner(otherOwnerId, 50)).resolves.toEqual([
       otherQuote,
+    ]);
+  });
+
+  it('returns at most the requested number of newest quotes', async () => {
+    const ownerId = await seedOwner('alice', 'alice@example.com');
+    for (let index = 0; index < 3; index += 1) {
+      const quote = createQuote(
+        ownerId,
+        {
+          address: `Home ${index}`,
+          monthlyConsumptionKwh: 500,
+          systemSizeKw: 5,
+          downPayment: 1000,
+        },
+        {
+          expirationDays: 7,
+          now: new Date(Date.UTC(2026, 0, 1, 0, 0, index)),
+        },
+      );
+      await repository.save(quote);
+    }
+
+    const latestTwo = await repository.findAllByOwner(ownerId, 2);
+
+    expect(latestTwo.map((quote) => quote.address)).toEqual([
+      'Home 2',
+      'Home 1',
     ]);
   });
 

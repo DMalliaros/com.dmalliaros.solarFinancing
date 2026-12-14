@@ -12,6 +12,8 @@ import {
   expect,
   it,
 } from 'vitest';
+import { createQuote } from '../../src/quotes/domain/quote.js';
+import { QuoteRepository } from '../../src/quotes/repository/quote.repository.js';
 import { Role } from '../../src/users/domain/role.js';
 import { bearer, loginAs, seedUser } from './support/auth.js';
 import { createTestApp, type TestApp } from './support/create-test-app.js';
@@ -26,6 +28,7 @@ describe('Quotes API (e2e)', () => {
   let testApp: TestApp | undefined;
   let app: INestApplication<App>;
   let token: string;
+  let ownerId: string;
 
   beforeAll(async () => {
     container = await startTestDatabase();
@@ -42,6 +45,7 @@ describe('Quotes API (e2e)', () => {
     app = testApp.app;
     await app.get(DataSource).query('TRUNCATE quotes, users');
     const user = await seedUser(app);
+    ownerId = user.id;
     token = await loginAs(app, user.email, user.password);
   });
 
@@ -270,6 +274,36 @@ describe('Quotes API (e2e)', () => {
       .get(`/api/v1/quotes/${UNKNOWN_QUOTE_ID}`)
       .set('Authorization', bearer(token))
       .expect(404);
+  });
+
+  it('returns only the latest 50 quotes', async () => {
+    const quoteRepository = app.get(QuoteRepository);
+    for (let index = 0; index < 55; index += 1) {
+      await quoteRepository.save(
+        createQuote(
+          ownerId,
+          {
+            address: `Quote ${index}`,
+            monthlyConsumptionKwh: 500,
+            systemSizeKw: 5,
+            downPayment: 1000,
+          },
+          {
+            expirationDays: 7,
+            now: new Date(Date.UTC(2026, 0, 1, 0, 0, index)),
+          },
+        ),
+      );
+    }
+
+    const listed = await request(app.getHttpServer())
+      .get('/api/v1/quotes')
+      .set('Authorization', bearer(token))
+      .expect(200);
+
+    expect(listed.body).toHaveLength(50);
+    expect(listed.body[0].address).toBe('Quote 54');
+    expect(listed.body[49].address).toBe('Quote 5');
   });
 
   it('isolates quotes per user, including from admins', async () => {

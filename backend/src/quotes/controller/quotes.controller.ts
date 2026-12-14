@@ -51,7 +51,7 @@ export class QuotesController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'List the current user quotes' })
+  @ApiOperation({ summary: `List the latest ${process.env.QUOTE_LIST_LIMIT} current user quotes` })
   @ApiOkResponse({ type: QuoteResponse, isArray: true })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid access token' })
   async list(

@@ -36,6 +36,9 @@ export interface CreateQuoteOptions {
 
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
+/** Maximum number of newest quotes returned by the list endpoint. */
+export const QUOTE_LIST_LIMIT = 50;
+
 export function createQuote(
   ownerId: string,
   input: CreateQuoteInput,

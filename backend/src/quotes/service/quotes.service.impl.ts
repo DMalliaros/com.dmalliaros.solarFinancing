@@ -10,6 +10,7 @@ import {
 } from '../../config/configuration.js';
 import {
   createQuote,
+  QUOTE_LIST_LIMIT,
   type CreateQuoteInput,
   type Quote,
 } from '../domain/quote.js';
@@ -48,6 +49,6 @@ export class QuotesServiceImpl implements QuotesService {
   }
 
   async list(ownerId: string): Promise<Quote[]> {
-    return this.quotes.findAllByOwner(ownerId);
+    return this.quotes.findAllByOwner(ownerId, QUOTE_LIST_LIMIT);
   }
 }
