@@ -7,9 +7,7 @@ function readOptionalString(
 }
 
 export function readNodeEnv(env: NodeJS.ProcessEnv): string {
-  return (
-    readOptionalString(env, 'NODE_ENV')?.toLowerCase() ?? 'development'
-  );
+  return readOptionalString(env, 'NODE_ENV')?.toLowerCase() ?? 'development';
 }
 
 export function readPort(env: NodeJS.ProcessEnv, fallback = 4000): number {
@@ -54,6 +52,22 @@ export function readCorsOrigins(env: NodeJS.ProcessEnv): string[] {
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
+}
+
+export function readPositiveInteger(
+  env: NodeJS.ProcessEnv,
+  key: string,
+  fallback: number,
+): number {
+  const raw = readOptionalString(env, key);
+  if (raw === undefined) {
+    return fallback;
+  }
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1) {
+    throw new Error(`${key} must be a positive integer, got "${raw}".`);
+  }
+  return value;
 }
 
 export function readLogLevel(env: NodeJS.ProcessEnv, fallback: string): string {
