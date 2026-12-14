@@ -7,12 +7,6 @@ export class RoutingURL {
     },
   };
 
-  static readonly notes = {
-    v1: {
-      root: 'notes',
-    },
-  };
-
   static readonly users = {
     v1: {
       root: 'users',
