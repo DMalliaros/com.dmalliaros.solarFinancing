@@ -2,14 +2,12 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   ApiError,
   changePassword,
-  createNote,
   getAccessToken,
   getCurrentUser,
-  getNotes,
   login,
   setAccessToken,
 } from './api';
-import type { Note, User } from './types/api';
+import type { User } from './types/api';
 
 interface ErrorState {
   message: string;
@@ -22,10 +20,6 @@ function toErrorState(error: unknown, fallback: string): ErrorState {
   }
 
   return { message: error instanceof Error ? error.message : fallback };
-}
-
-function isUnauthorized(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 401;
 }
 
 function ErrorAlert({ error }: { error: ErrorState }) {
@@ -255,81 +249,17 @@ function ChangePasswordForm({
   );
 }
 
-function NotesPage({
+function HomePage({
   user,
   onLogout,
-  onUnauthorized,
 }: {
   user: User;
   onLogout: () => void;
-  onUnauthorized: () => void;
 }) {
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [text, setText] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<ErrorState | null>(null);
-
-  useEffect(() => {
-    let active = true;
-
-    getNotes()
-      .then((loadedNotes) => {
-        if (active) {
-          setNotes(loadedNotes);
-        }
-      })
-      .catch((loadError: unknown) => {
-        if (!active) {
-          return;
-        }
-        if (isUnauthorized(loadError)) {
-          onUnauthorized();
-          return;
-        }
-        setError(toErrorState(loadError, 'Failed to load notes'));
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [onUnauthorized]);
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const value = text.trim();
-
-    if (!value) {
-      return;
-    }
-
-    setSubmitting(true);
-    setError(null);
-
-    try {
-      const note = await createNote({ text: value });
-      setNotes((current) => [note, ...current]);
-      setText('');
-    } catch (createError: unknown) {
-      if (isUnauthorized(createError)) {
-        onUnauthorized();
-        return;
-      }
-      setError(toErrorState(createError, 'Failed to create note'));
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   return (
     <main className="container py-5" style={{ maxWidth: '720px' }}>
       <div className="d-flex justify-content-between align-items-center mb-4">
-        <h1 className="h3 mb-0">Notes</h1>
+        <h1 className="h3 mb-0">Home</h1>
         <div className="d-flex align-items-center gap-3">
           <span className="text-muted small">{user.username}</span>
           <button
@@ -342,49 +272,7 @@ function NotesPage({
         </div>
       </div>
 
-      <div className="card mb-4 shadow-sm">
-        <div className="card-body">
-          <form className="d-flex gap-2" onSubmit={handleSubmit}>
-            <input
-              className="form-control"
-              disabled={submitting}
-              maxLength={500}
-              onChange={(event) => setText(event.target.value)}
-              placeholder="Write a note..."
-              value={text}
-            />
-            <button
-              className="btn btn-primary"
-              disabled={submitting || !text.trim()}
-              type="submit"
-            >
-              {submitting ? 'Adding...' : 'Add'}
-            </button>
-          </form>
-        </div>
-      </div>
-
-      {error && <ErrorAlert error={error} />}
-
-      {loading ? (
-        <p className="text-muted">Loading notes...</p>
-      ) : notes.length === 0 ? (
-        <p className="text-muted">No notes yet. Add the first one above.</p>
-      ) : (
-        <ul className="list-group">
-          {notes.map((note) => (
-            <li
-              className="list-group-item d-flex justify-content-between align-items-start gap-3"
-              key={note.id}
-            >
-              <span>{note.text}</span>
-              <small className="text-muted text-nowrap">
-                {new Date(note.createdAt).toLocaleString()}
-              </small>
-            </li>
-          ))}
-        </ul>
-      )}
+      <p className="text-muted">Welcome, {user.username}.</p>
     </main>
   );
 }
@@ -461,13 +349,7 @@ function App() {
     );
   }
 
-  return (
-    <NotesPage
-      user={user}
-      onLogout={handleLogout}
-      onUnauthorized={handleLogout}
-    />
-  );
+  return <HomePage user={user} onLogout={handleLogout} />;
 }
 
 export default App;

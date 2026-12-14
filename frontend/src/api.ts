@@ -1,15 +1,13 @@
 import type {
   ChangePasswordInput,
-  CreateNoteInput,
   LoginInput,
   LoginResponse,
-  Note,
   User,
 } from './types/api';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api';
 const CORRELATION_ID_HEADER = 'X-Correlation-ID';
-const TOKEN_STORAGE_KEY = 'notes.accessToken';
+const TOKEN_STORAGE_KEY = 'auth.accessToken';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -121,22 +119,4 @@ export function changePassword(input: ChangePasswordInput): Promise<void> {
     method: 'PUT',
     body: JSON.stringify(input),
   });
-}
-
-export function getNotes(correlationId?: string): Promise<Note[]> {
-  return request<Note[]>('/v1/notes', undefined, correlationId);
-}
-
-export function createNote(
-  input: CreateNoteInput,
-  correlationId?: string,
-): Promise<Note> {
-  return request<Note>(
-    '/v1/notes',
-    {
-      method: 'POST',
-      body: JSON.stringify(input),
-    },
-    correlationId,
-  );
 }

@@ -1,6 +1,4 @@
 // Copied from the backend:
-// - src/notes/domain/note.ts
-// - src/notes/contracts/create-note.request.ts
 // - src/auth/contracts/login.request.ts
 // - src/auth/contracts/login.response.ts
 // - src/users/contracts/user.response.ts
@@ -34,14 +32,4 @@ export interface LoginResponse {
 export interface ChangePasswordInput {
   currentPassword: string;
   newPassword: string;
-}
-
-export interface Note {
-  id: string;
-  text: string;
-  createdAt: string;
-}
-
-export interface CreateNoteInput {
-  text: string;
 }

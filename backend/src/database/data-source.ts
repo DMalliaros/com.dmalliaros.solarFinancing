@@ -1,6 +1,5 @@
 import 'reflect-metadata';
 import type { DataSourceOptions } from 'typeorm';
-import { NoteEntity } from '../notes/repository/note.entity.js';
 import { UserEntity } from '../users/repository/user.entity.js';
 import { migrations } from './migrations/index.js';
 
@@ -10,7 +9,7 @@ export function createDataSourceOptions(
   return {
     type: 'postgres',
     url: connectionString,
-    entities: [NoteEntity, UserEntity],
+    entities: [UserEntity],
     migrations,
     synchronize: false,
     logging: false,
