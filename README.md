@@ -173,18 +173,6 @@ Every request carries exactly one correlation ID:
 - Outbound calls use `correlatedFetch()` (`shared/correlation/correlated-fetch.ts`). It forces the header from context, overriding any caller value, and mints a root ID outside a request.
 - Context does not cross worker threads, queue consumers, or EventEmitter callbacks registered outside the request.
 
-### Copying a module
-
-1. Copy `backend/src/users/` to `backend/src/<feature>/`.
-2. Rename files, interfaces, classes, controller route, contracts, and the table name.
-3. Add a TypeORM entity, register it in `backend/src/database/data-source.ts`, add `TypeOrmModule.forFeature([<Entity>])` to the feature module, and update the provider aliases.
-4. Generate a migration with `yarn db:migrate:dev src/database/migrations/<Feature>` and add the generated class to `backend/src/database/migrations/index.ts`.
-5. Register the new module in `AppModule`.
-6. Routes are protected by default: use `@CurrentUser()` for the caller's `AuthPrincipal`, `@Roles(Role.Admin)` for admin-only routes, and `@Public()` only for intentionally public routes. Inject `CONFIGURATION` rather than reading environment variables.
-7. Copy the API types into `frontend/src/types/api.ts` and add calls to `frontend/src/api.ts` (requests automatically include the bearer token after login).
-8. Build the UI slice.
-9. Run backend `lint`, `test`, `test:e2e`, `build` and frontend `lint`, `build`.
-
 ## Environment variables
 
 ### Backend (`backend/.env`)
@@ -292,27 +280,6 @@ yarn test:e2e
 - **Nest: attach (9229)** — attach after running `yarn --cwd backend start:debug` in a terminal.
 
 Both use the `backend/` directory as their working root and enable source maps.
-
-## Starting a new project
-
-From a fresh clone:
-
-```bash
-yarn init:project my-app
-yarn install
-cp backend/.env.example backend/.env
-yarn db:up
-yarn db:migrate
-ADMIN_FULL_NAME='Admin User' ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD='<at-least-12-characters>' yarn admin:create
-yarn dev
-```
-
-The init script:
-
-- Requires one positional, lowercase npm-safe name (`^[a-z0-9][a-z0-9-]*$`).
-- Renames the root README and package, the backend/frontend packages, the HTML title, and the visible App heading.
-- Refreshes the root lockfile only; app lockfiles and `.git` are untouched.
-- Prints the next steps.
 
 ## Deployment
 
