@@ -34,11 +34,11 @@ describe('TypeOrmQuoteRepository', () => {
     await dataSource.query('TRUNCATE quotes, users');
   });
 
-  async function seedOwner(username: string, email: string): Promise<string> {
+  async function seedOwner(fullName: string, email: string): Promise<string> {
     const id = randomUUID();
     await dataSource.query(
-      `INSERT INTO users ("id", "username", "email", "password_hash") VALUES ($1, $2, $3, 'hash')`,
-      [id, username, email],
+      `INSERT INTO users ("id", "full_name", "email", "password_hash") VALUES ($1, $2, $3, 'hash')`,
+      [id, fullName, email],
     );
     return id;
   }

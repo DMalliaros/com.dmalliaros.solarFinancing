@@ -38,7 +38,7 @@ describe('QuotesModule', () => {
       const database = moduleRef.get(DataSource);
       const ownerId = randomUUID();
       await database.query(
-        `INSERT INTO users ("id", "username", "email", "password_hash") VALUES ($1, 'owner', 'owner@example.com', 'hash')`,
+        `INSERT INTO users ("id", "full_name", "email", "password_hash") VALUES ($1, 'Owner', 'owner@example.com', 'hash')`,
         [ownerId],
       );
 
