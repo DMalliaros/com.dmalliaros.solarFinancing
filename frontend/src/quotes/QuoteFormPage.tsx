@@ -34,6 +34,12 @@ const FIELD_IDS: Record<FieldName, string> = {
 
 const SYSTEM_PRICE_PER_KW = 1200;
 
+const DECIMAL_FORMAT_ERROR =
+  'Use a dot (.) for decimals, without commas or thousands separators (e.g. 1000.12).';
+
+const NUMBER_FORMAT_HINT =
+  'Use a dot (.) for decimals; no commas or thousands separators (e.g. 1000.12).';
+
 function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
@@ -67,10 +73,14 @@ function validateField(field: FieldName, values: FormValues): string | null {
       return null;
     }
     case 'monthlyConsumptionKwh': {
-      if (!values.monthlyConsumptionKwh.trim()) {
+      const raw = values.monthlyConsumptionKwh;
+      if (!raw.trim()) {
         return 'Monthly consumption is required.';
       }
-      const parsed = parseNumberInput(values.monthlyConsumptionKwh);
+      if (raw.includes(',')) {
+        return DECIMAL_FORMAT_ERROR;
+      }
+      const parsed = parseNumberInput(raw);
       if (!parsed) {
         return 'Enter a number of 0 or more.';
       }
@@ -80,10 +90,14 @@ function validateField(field: FieldName, values: FormValues): string | null {
       return null;
     }
     case 'systemSizeKw': {
-      if (!values.systemSizeKw.trim()) {
+      const raw = values.systemSizeKw;
+      if (!raw.trim()) {
         return 'System size is required.';
       }
-      const parsed = parseNumberInput(values.systemSizeKw);
+      if (raw.includes(',')) {
+        return DECIMAL_FORMAT_ERROR;
+      }
+      const parsed = parseNumberInput(raw);
       if (!parsed || parsed.value <= 0) {
         return 'Enter a number greater than 0.';
       }
@@ -93,10 +107,14 @@ function validateField(field: FieldName, values: FormValues): string | null {
       return null;
     }
     case 'downPayment': {
-      if (!values.downPayment.trim()) {
+      const raw = values.downPayment;
+      if (!raw.trim()) {
         return null;
       }
-      const parsed = parseNumberInput(values.downPayment);
+      if (raw.includes(',')) {
+        return DECIMAL_FORMAT_ERROR;
+      }
+      const parsed = parseNumberInput(raw);
       if (!parsed) {
         return 'Enter a number of 0 or more.';
       }
@@ -310,27 +328,22 @@ export function QuoteFormPage({ user }: { user: User }) {
                 <input
                   aria-describedby={describedBy(
                     'monthlyConsumptionKwh',
-                    'quote-monthly-consumption-help',
+                    'quote-number-format-help',
                   )}
                   aria-invalid={errors.monthlyConsumptionKwh ? true : undefined}
                   className={`form-control${errors.monthlyConsumptionKwh ? ' is-invalid' : ''}`}
                   disabled={submitting}
                   id={FIELD_IDS.monthlyConsumptionKwh}
                   inputMode="decimal"
-                  min="0"
                   onBlur={() => handleBlur('monthlyConsumptionKwh')}
                   onChange={(event) =>
                     setFieldValue('monthlyConsumptionKwh', event.target.value)
                   }
                   ref={consumptionRef}
                   required
-                  step="0.001"
-                  type="number"
+                  type="text"
                   value={values.monthlyConsumptionKwh}
                 />
-                <div className="form-text" id="quote-monthly-consumption-help">
-                  Average monthly electricity consumption in kWh.
-                </div>
                 {errors.monthlyConsumptionKwh && (
                   <div
                     className="invalid-feedback"
@@ -348,27 +361,22 @@ export function QuoteFormPage({ user }: { user: User }) {
                 <input
                   aria-describedby={describedBy(
                     'systemSizeKw',
-                    'quote-system-size-help',
+                    'quote-number-format-help',
                   )}
                   aria-invalid={errors.systemSizeKw ? true : undefined}
                   className={`form-control${errors.systemSizeKw ? ' is-invalid' : ''}`}
                   disabled={submitting}
                   id={FIELD_IDS.systemSizeKw}
                   inputMode="decimal"
-                  min="0"
                   onBlur={() => handleBlur('systemSizeKw')}
                   onChange={(event) =>
                     setFieldValue('systemSizeKw', event.target.value)
                   }
                   ref={sizeRef}
                   required
-                  step="0.001"
-                  type="number"
+                  type="text"
                   value={values.systemSizeKw}
                 />
-                <div className="form-text" id="quote-system-size-help">
-                  Solar system size in kW.
-                </div>
                 {errors.systemSizeKw && (
                   <div
                     className="invalid-feedback"
@@ -387,26 +395,21 @@ export function QuoteFormPage({ user }: { user: User }) {
                 <input
                   aria-describedby={describedBy(
                     'downPayment',
-                    'quote-down-payment-help',
+                    'quote-number-format-help',
                   )}
                   aria-invalid={errors.downPayment ? true : undefined}
                   className={`form-control${errors.downPayment ? ' is-invalid' : ''}`}
                   disabled={submitting}
                   id={FIELD_IDS.downPayment}
                   inputMode="decimal"
-                  min="0"
                   onBlur={() => handleBlur('downPayment')}
                   onChange={(event) =>
                     setFieldValue('downPayment', event.target.value)
                   }
                   ref={downPaymentRef}
-                  step="0.01"
-                  type="number"
+                  type="text"
                   value={values.downPayment}
                 />
-                <div className="form-text" id="quote-down-payment-help">
-                  Optional upfront payment in EUR.
-                </div>
                 {errors.downPayment && (
                   <div
                     className="invalid-feedback"
@@ -415,6 +418,12 @@ export function QuoteFormPage({ user }: { user: User }) {
                     {errors.downPayment}
                   </div>
                 )}
+              </div>
+
+              <div className="col-md-6 d-flex align-items-end">
+                <p className="form-text mb-1" id="quote-number-format-help">
+                  {NUMBER_FORMAT_HINT}
+                </p>
               </div>
             </div>
 
