@@ -1,7 +1,10 @@
 import type {
   ChangePasswordInput,
+  CreateQuoteInput,
   LoginInput,
   LoginResponse,
+  Quote,
+  QuoteListResponse,
   RegisterInput,
   User,
 } from './types/api';
@@ -127,4 +130,19 @@ export function changePassword(input: ChangePasswordInput): Promise<void> {
     method: 'PUT',
     body: JSON.stringify(input),
   });
+}
+
+export function createQuote(input: CreateQuoteInput): Promise<Quote> {
+  return request<Quote>('/v1/quotes', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function listQuotes(): Promise<QuoteListResponse> {
+  return request<QuoteListResponse>('/v1/quotes');
+}
+
+export function getQuote(id: string): Promise<Quote> {
+  return request<Quote>(`/v1/quotes/${encodeURIComponent(id)}`);
 }

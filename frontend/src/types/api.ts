@@ -4,6 +4,9 @@
 // - src/users/contracts/create-user.request.ts
 // - src/users/contracts/user.response.ts
 // - src/users/contracts/change-password.request.ts
+// - src/quotes/contracts/create-quote.request.ts
+// - src/quotes/contracts/quote.response.ts
+// - src/quotes/contracts/quote-list.response.ts
 // Keep these definitions in sync manually.
 
 export type Role = 'admin' | 'user';
@@ -39,4 +42,40 @@ export interface LoginResponse {
 export interface ChangePasswordInput {
   currentPassword: string;
   newPassword: string;
+}
+
+export type RiskBand = 'A' | 'B' | 'C';
+
+export interface CreateQuoteInput {
+  address: string;
+  monthlyConsumptionKwh: number;
+  systemSizeKw: number;
+  downPayment?: number;
+}
+
+export interface QuoteOffer {
+  termYears: number;
+  apr: number;
+  principalUsed: number;
+  monthlyPayment: number;
+}
+
+export interface Quote {
+  id: string;
+  currency: string;
+  address: string;
+  monthlyConsumptionKwh: number;
+  systemSizeKw: number;
+  downPayment: number;
+  systemPrice: number;
+  principal: number;
+  riskBand: RiskBand;
+  apr: number;
+  offers: QuoteOffer[];
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface QuoteListResponse {
+  results: Quote[];
 }
