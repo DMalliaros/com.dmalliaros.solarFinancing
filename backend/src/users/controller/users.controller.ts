@@ -82,10 +82,10 @@ export class UsersController {
   @ApiBadRequestResponse({ description: 'Invalid request body' })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid access token' })
   @ApiForbiddenResponse({ description: 'Admin role required' })
-  @ApiConflictResponse({ description: 'Username or email already exists' })
+  @ApiConflictResponse({ description: 'Email already exists' })
   async create(@Body() request: CreateUserRequest): Promise<UserResponse> {
     const user = await this.users.create({
-      username: request.username,
+      fullName: request.fullName,
       email: request.email,
       password: request.password,
       role: request.role,

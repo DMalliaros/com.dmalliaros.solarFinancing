@@ -42,7 +42,10 @@ export function toAuthPrincipal(payload: unknown): AuthPrincipal | null {
   if (typeof claims.sub !== 'string' || !UUID_PATTERN.test(claims.sub)) {
     return null;
   }
-  if (typeof claims.username !== 'string' || claims.username.length === 0) {
+  if (typeof claims.email !== 'string' || claims.email.length === 0) {
+    return null;
+  }
+  if (typeof claims.fullName !== 'string' || claims.fullName.length === 0) {
     return null;
   }
   if (claims.role !== Role.Admin && claims.role !== Role.User) {
@@ -54,7 +57,8 @@ export function toAuthPrincipal(payload: unknown): AuthPrincipal | null {
 
   return {
     userId: claims.sub,
-    username: claims.username,
+    email: claims.email,
+    fullName: claims.fullName,
     role: claims.role,
     mustChangePassword: claims.pwdChangeRequired,
   };
