@@ -72,7 +72,7 @@ describe('Correlation ID (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/test-support')
       .set('Authorization', bearer(token))
-      .send({})
+      .send({ text: '' })
       .expect(400);
 
     expect(response.headers['x-correlation-id']).toMatch(UUID_V4);
