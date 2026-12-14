@@ -4,6 +4,7 @@ import { App } from 'supertest/types.js';
 import { AppModule } from '../../../src/app.module.js';
 import { configureApp } from '../../../src/app.setup.js';
 import { TEST_JWT_SECRET } from '../../support/configuration.js';
+import { TestSupportModule } from './test-support.module.js';
 
 export interface TestApp {
   app: INestApplication<App>;
@@ -36,7 +37,7 @@ export async function createTestApp(
 
   try {
     const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
+      imports: [AppModule, TestSupportModule],
     }).compile();
 
     const app = moduleFixture.createNestApplication();
