@@ -11,14 +11,11 @@ import {
   PASSWORD_POLICY_MESSAGE,
 } from '../domain/password-policy.js';
 import { Role } from '../domain/role.js';
-import {
-  DuplicateEmailError,
-  DuplicateUsernameError,
-} from '../domain/user-errors.js';
+import { DuplicateEmailError } from '../domain/user-errors.js';
 import {
   createUser,
   normalizeEmail,
-  normalizeUsername,
+  normalizeFullName,
   type User,
 } from '../domain/user.js';
 import { UserRepository } from '../repository/user.repository.js';
@@ -36,23 +33,20 @@ export class UsersServiceImpl implements UsersService {
   ) {}
 
   async create(command: CreateUserCommand): Promise<User> {
-    const username = normalizeUsername(command.username);
+    const fullName = normalizeFullName(command.fullName);
     const email = normalizeEmail(command.email);
 
     if (!isPassword(command.password)) {
       throw new BadRequestException(PASSWORD_POLICY_MESSAGE);
     }
 
-    if (await this.users.findActiveByUsername(username)) {
-      throw new ConflictException('Username already exists');
-    }
     if (await this.users.findActiveByEmail(email)) {
       throw new ConflictException('Email already exists');
     }
 
     const passwordHash = await this.hasher.hash(command.password);
     const user = createUser({
-      username,
+      fullName,
       email,
       passwordHash,
       role: command.role,
@@ -62,9 +56,6 @@ export class UsersServiceImpl implements UsersService {
     try {
       await this.users.save(user);
     } catch (error) {
-      if (error instanceof DuplicateUsernameError) {
-        throw new ConflictException('Username already exists');
-      }
       if (error instanceof DuplicateEmailError) {
         throw new ConflictException('Email already exists');
       }

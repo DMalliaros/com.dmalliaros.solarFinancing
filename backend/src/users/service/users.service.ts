@@ -2,7 +2,7 @@ import type { Role } from '../domain/role.js';
 import type { User } from '../domain/user.js';
 
 export interface CreateUserCommand {
-  username: string;
+  fullName: string;
   email: string;
   password: string;
   role: Role;
