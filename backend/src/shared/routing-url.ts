@@ -7,6 +7,12 @@ export class RoutingURL {
     },
   };
 
+  static readonly quotes = {
+    v1: {
+      root: 'quotes',
+    },
+  };
+
   static readonly users = {
     v1: {
       root: 'users',

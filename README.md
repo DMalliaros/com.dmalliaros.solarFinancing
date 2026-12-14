@@ -2,17 +2,17 @@
 
 A personal starter template for a **React (Vite)** frontend and a **NestJS** backend, both TypeScript, managed with **Yarn 4**, with **PostgreSQL** persistence running in Docker.
 
-The template ships a working vertical slice — authentication and users — so the full path from React through the Vite proxy, Nest controller, guards, service, repository contract, and PostgreSQL is proven rather than theoretical.
+The template ships working vertical slices — authentication/users and owner-scoped financing quotes — so the full path from React through the Vite proxy, Nest controller, guards, service, repository contract, and PostgreSQL is proven rather than theoretical.
 
 ## What is included
 
-- React 19 + Vite 8 + TypeScript 7 frontend with Bootstrap 5, including a small login flow, session-stored bearer token, and forced password-change screen.
+- React 19 + Vite 8 + TypeScript 7 frontend with Bootstrap 5, including a small login flow, session-stored bearer token, and forced password-change screen. The quotes backend is implemented; the quotes UI is a follow-up (see [`specs/quotes.md`](specs/quotes.md)).
 - NestJS 12 backend with TypeScript 6, global `/api` prefix, validation, and CORS support.
 - PostgreSQL persistence via TypeORM entities, repository contracts, and migrations (`pg` driver).
 - Authentication and authorization: local email/password login with bcrypt, JWT bearer tokens (`@nestjs/jwt` signing, `@nestjs/passport` + `passport-jwt` verification), global JWT/role/forced-password-change guards, and admin-only user administration and soft-deleted users.
 - Two configuration profiles (`staging` and `production`) selected by `NODE_ENV`, injected as typed configuration.
 - A bootstrap admin CLI (`yarn admin:create`).
-- A pragmatic ports-and-adapters structure for the `auth` and `users` features.
+- A pragmatic ports-and-adapters structure for the `auth`, `users`, and `quotes` features.
 - Correlation IDs (`X-Correlation-ID`) honored from the frontend, echoed on every response, and carried by structured logs.
 - Swagger UI and OpenAPI JSON for the API, including bearer authentication.
 - oxlint + Prettier in both apps, Vitest on the backend, and a root Yarn command surface.
@@ -95,6 +95,7 @@ Per-app commands work too, for example `yarn --cwd backend start:dev` and `yarn 
 │   ├── src/auth/                 # login, JWT strategy/guards, provider seam, decorators
 │   ├── src/users/                # users domain/repository/service/controller
 │   ├── src/database/             # global TypeORM DataSource factory, migrations, registry
+│   ├── src/quotes/               # owner-scoped financing quote feature slice (pricing, persistence, API)
 │   ├── src/health/               # public health endpoint + response contract
 │   ├── src/shared/correlation/   # correlation contract, context, middleware, correlatedFetch
 │   ├── src/shared/logging/       # pino config, app logger, logging module
@@ -145,8 +146,9 @@ Configuration is loaded once from one of two profile files in `backend/src/confi
 | Auth provider | `local` | `local` |
 | Swagger default | `true` | `false` |
 | Log level default | `info` (`silent` when `NODE_ENV=test`) | `info` |
+| Quote expiration | 7 days | 7 days |
 
-Bcrypt rounds, JWT issuer/audience/TTL, auth provider, and the Swagger default are profile settings, not environment variables. Secrets (`JWT_SECRET`, `DATABASE_URL` credentials) are supplied through the environment.
+Bcrypt rounds, JWT issuer/audience/TTL, auth provider, and the Swagger default are profile settings, not environment variables. Quote expiration defaults to 7 days in both profiles and can be overridden with `QUOTE_EXPIRATION_DAYS`. Secrets (`JWT_SECRET`, `DATABASE_URL` credentials) are supplied through the environment.
 
 ### Authentication and authorization
 
@@ -188,6 +190,7 @@ Start from `backend/.env.example`.
 | `CORS_ORIGIN` | unset | Comma-separated allowed origins; CORS is off when unset |
 | `DATABASE_URL` | `postgres://solar_financing:solar_financing@localhost:5432/solar_financing` | Postgres connection string; matches Compose. Append `?sslmode=require` when the database requires TLS. |
 | `SWAGGER_ENABLED` | profile default (`true` staging, `false` production) | Serve `/api/docs` |
+| `QUOTE_EXPIRATION_DAYS` | `7` | Number of days a quote remains valid after creation |
 | `ADMIN_FULL_NAME` | none | Bootstrap CLI only (`yarn admin:create`) |
 | `ADMIN_EMAIL` | none | Bootstrap CLI only |
 | `ADMIN_PASSWORD` | none | Bootstrap CLI only; never committed or persisted in `.env` |
@@ -216,6 +219,7 @@ Both apps commit `.env.example`; `.env` files are gitignored.
 - PostgreSQL through TypeORM's `DataSource` and repositories. `synchronize` is always off; entities are the schema source of truth.
 - `DatabaseModule` is global: it wires `TypeOrmModule.forRootAsync` from the injected `Configuration` (`DATABASE_URL`), sets `retryAttempts: 1`, and closes the DataSource on shutdown.
 - `users` stores identity, bcrypt hash, role, `must_change_password`, timestamps, and `deleted_at`; a partial unique index enforces email uniqueness among active users only.
+- `quotes` stores the request inputs (`address`, `monthly_consumption_kwh`, `system_size_kw`, `down_payment`), the currency (`EUR`), the calculated `system_price`, `principal`, `risk_band`, `apr`, the three-offer `offers` JSONB snapshot, `created_at`, `expires_at`, and `owner_id` (foreign key to `users` with `ON DELETE CASCADE`, indexed). Every read filters by the JWT owner.
 - Migrations are TypeScript classes in `backend/src/database/migrations/`, registered in `migrations/index.ts` and committed.
 - Generate migrations with `yarn db:migrate:dev src/database/migrations/<Name>`, apply them with `yarn db:migrate`, and revert the latest with `yarn db:migrate:revert`. The TypeORM CLI runs through `tsx` because the backend is ESM, using the entrypoint in `backend/scripts/typeorm-data-source.ts` (kept outside `src/` and not compiled into `dist/`). The app and tests use the side-effect-free `createDataSourceOptions()` helper in `src/database/data-source.ts`.
 - Local Postgres runs in Docker Compose (`compose.yaml`, `postgres:18-alpine`). The volume targets `/var/lib/postgresql`, the Postgres 18+ path; use `/var/lib/postgresql/data` for 17 and earlier.
@@ -243,6 +247,9 @@ Stop it with `yarn db:down` (keeps data) or recreate it with `yarn db:reset`, wh
 | `POST` | `/api/v1/users` | Public | Registers a plain user with `{ fullName, email, password }` (any `role` is ignored; always `user`); returns `{ accessToken, tokenType, expiresIn, user }` with `201` and `Cache-Control: no-store` |
 | `DELETE` | `/api/v1/users/:id` | Admin | Soft-deletes a user; `204` |
 | `POST` | `/api/v1/users/:id/password-reset` | Admin | Returns a one-time temporary password; sets `mustChangePassword`; `200` with `Cache-Control: no-store` |
+| `POST` | `/api/v1/quotes` | Authenticated | Creates and stores a financing quote for the caller; body `{ address, monthlyConsumptionKwh, systemSizeKw, downPayment? }`; returns the quote (EUR) with its `id` and 5/10/15-year offers; `201` |
+| `GET` | `/api/v1/quotes` | Authenticated | Returns the caller's quotes, newest-first |
+| `GET` | `/api/v1/quotes/:id` | Authenticated | Returns one of the caller's stored quotes; `404` if missing or owned by another user |
 | `GET` | `/api/v1/health` | Public | Returns `{ "status": "ok" }` |
 
 Example flow:
@@ -268,8 +275,8 @@ yarn test
 yarn test:e2e
 ```
 
-- Unit tests live under `backend/test/unit/` and do not require Docker. They cover configuration profiles, bcrypt hashing, password policy, user lifecycle, and auth provider/service/strategy/guards.
-- E2E tests live under `backend/test/e2e/` and require Docker: each file starts its own Postgres container through Testcontainers and runs the TypeORM migrations. They cover login/token rejection, role enforcement, forced password change, admin user administration, correlation headers, migrations, repositories, and module wiring. If Docker is not running, the suite fails with an actionable message.
+- Unit tests live under `backend/test/unit/` and do not require Docker. They cover configuration profiles, bcrypt hashing, password policy, user lifecycle, auth provider/service/strategy/guards, quote pricing, and owner-scoped quotes.
+- E2E tests live under `backend/test/e2e/` and require Docker: each file starts its own Postgres container through Testcontainers and runs the TypeORM migrations. They cover login/token rejection, role enforcement, forced password change, admin user administration, per-user quote isolation, correlation headers, migrations, repositories, and module wiring. If Docker is not running, the suite fails with an actionable message.
 - No tests live under `backend/src/`.
 
 ## VS Code debugging
@@ -291,7 +298,7 @@ yarn --cwd frontend build
 ```
 
 - **Frontend:** serve `frontend/dist`; set `VITE_API_BASE_URL` to the API URL at build time. The current UI does not yet handle authentication and will receive `401` from the protected API until the follow-up spec lands.
-- **Backend:** start with `node backend/dist/main.js`; set `NODE_ENV=production` (or `staging`) to select the profile, provide `JWT_SECRET` (at least 32 characters, distinct per environment), `DATABASE_URL` (append `?sslmode=require` when TLS is required), and `CORS_ORIGIN` as appropriate. `PORT`, `LOG_LEVEL`, and `SWAGGER_ENABLED` are optional overrides.
+- **Backend:** start with `node backend/dist/main.js`; set `NODE_ENV=production` (or `staging`) to select the profile, provide `JWT_SECRET` (at least 32 characters, distinct per environment), `DATABASE_URL` (append `?sslmode=require` when TLS is required), and `CORS_ORIGIN` as appropriate. `PORT`, `LOG_LEVEL`, `SWAGGER_ENABLED`, and `QUOTE_EXPIRATION_DAYS` are optional overrides.
 - **Secrets:** inject `JWT_SECRET` and database credentials through the platform's secret store; never commit them or reuse the development placeholder. Bcrypt hashes require no key.
 - **TLS:** serve the API over HTTPS; bearer tokens must not travel over plain HTTP.
 - **Database:** provide a PostgreSQL database in production; do not use the development Compose credentials. Migrations run as an explicit deploy step, not at app startup, so the runtime database role does not need DDL privileges.
@@ -302,4 +309,6 @@ yarn --cwd frontend build
 ## Specifications
 
 The agreed specifications and phased implementation records live in [`specs/`](specs/):
+
+- [`specs/quotes.md`](specs/quotes.md) — pricing model, data model, API contract, and notes removal.
 

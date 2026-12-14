@@ -24,6 +24,10 @@ export interface AuthConfiguration {
   jwt: JwtConfiguration;
 }
 
+export interface QuotesConfiguration {
+  expirationDays: number;
+}
+
 export interface DatabaseConfiguration {
   url: string;
 }
@@ -31,5 +35,6 @@ export interface DatabaseConfiguration {
 export interface Configuration {
   app: AppConfiguration;
   auth: AuthConfiguration;
+  quotes: QuotesConfiguration;
   database: DatabaseConfiguration;
 }

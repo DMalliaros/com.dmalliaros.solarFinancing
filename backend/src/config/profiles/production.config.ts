@@ -5,6 +5,7 @@ import {
   readLogLevel,
   readNodeEnv,
   readPort,
+  readPositiveInteger,
   requireSecret,
 } from '../env.js';
 import type { Configuration } from '../configuration.types.js';
@@ -28,6 +29,9 @@ export function productionConfiguration(env: NodeJS.ProcessEnv): Configuration {
         audience: 'scaffolding-web',
         accessTtlSeconds: 900,
       },
+    },
+    quotes: {
+      expirationDays: readPositiveInteger(env, 'QUOTE_EXPIRATION_DAYS', 7),
     },
     database: {
       url: readDatabaseUrl(env),

@@ -16,16 +16,27 @@ function isQuietPath(path: string): boolean {
   return path === HEALTH_PATH || path.startsWith(DOCS_PATH_PREFIX);
 }
 
+type RequestLogFieldsInput = {
+  method?: string;
+  url?: string;
+  user?: unknown;
+  query?: unknown;
+  body?: unknown;
+};
+
 function requestLogFields(
-  req: { method?: string; url?: string },
+  req: RequestLogFieldsInput,
   res: { statusCode: number },
   responseTime: number,
 ): Record<string, unknown> {
   return {
     method: req.method,
     path: requestPath(req.url),
+    query: req.query,
     status: res.statusCode,
     durationMs: responseTime,
+    user: req.user,
+    body: req.body,
   };
 }
 
@@ -59,6 +70,12 @@ export function createPinoHttpOptions(config: Configuration): Options {
         'req.body.newPassword',
         'req.body.temporaryPassword',
         'res.body.temporaryPassword',
+        // customSuccessObject/customErrorObject emit body at the top level, so
+        // the req.body.* paths above do not match those records.
+        'body.password',
+        'body.currentPassword',
+        'body.newPassword',
+        'body.temporaryPassword',
       ],
       censor: '[Redacted]',
     },
