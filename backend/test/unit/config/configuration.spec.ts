@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { loadConfiguration } from '../../../src/config/configuration.js';
 
 const JWT_SECRET = 'a'.repeat(32);
+const DATABASE_URL = 'postgres://user:pass@localhost:5432/db';
 
 describe('configuration profiles', () => {
   it('selects the production profile when NODE_ENV=production', () => {
     const config = loadConfiguration({
       NODE_ENV: 'production',
       JWT_SECRET,
+      DATABASE_URL,
     });
 
     expect(config.app.profile).toBe('production');
@@ -24,13 +26,18 @@ describe('configuration profiles', () => {
     const config = loadConfiguration({
       NODE_ENV: 'Production',
       JWT_SECRET,
+      DATABASE_URL,
     });
 
     expect(config.app.profile).toBe('production');
     expect(config.app.nodeEnv).toBe('production');
     expect(config.app.logLevel).toBe('info');
 
-    const testConfig = loadConfiguration({ NODE_ENV: 'TEST', JWT_SECRET });
+    const testConfig = loadConfiguration({
+      NODE_ENV: 'TEST',
+      JWT_SECRET,
+      DATABASE_URL,
+    });
     expect(testConfig.app.profile).toBe('staging');
     expect(testConfig.app.nodeEnv).toBe('test');
     expect(testConfig.app.logLevel).toBe('silent');
@@ -40,8 +47,8 @@ describe('configuration profiles', () => {
     for (const nodeEnv of ['staging', 'test', 'development', undefined]) {
       const env =
         nodeEnv === undefined
-          ? { JWT_SECRET }
-          : { NODE_ENV: nodeEnv, JWT_SECRET };
+          ? { JWT_SECRET, DATABASE_URL }
+          : { NODE_ENV: nodeEnv, JWT_SECRET, DATABASE_URL };
       const config = loadConfiguration(env);
 
       expect(config.app.profile).toBe('staging');
@@ -85,26 +92,39 @@ describe('configuration profiles', () => {
   });
 
   it('uses safe defaults when optional variables are absent', () => {
-    const config = loadConfiguration({ NODE_ENV: 'test', JWT_SECRET });
+    const config = loadConfiguration({
+      NODE_ENV: 'test',
+      JWT_SECRET,
+      DATABASE_URL,
+    });
 
     expect(config.app.port).toBe(4000);
     expect(config.app.corsOrigins).toEqual([]);
     expect(config.app.logLevel).toBe('silent');
     expect(config.app.nodeEnv).toBe('test');
-    expect(config.database.url).toBe(
-      'postgres://user:pass@localhost:5432/db',
-    );
+    expect(config.database.url).toBe(DATABASE_URL);
+  });
+
+  it('requires DATABASE_URL', () => {
+    expect(() => loadConfiguration({ JWT_SECRET })).toThrow(/DATABASE_URL/);
+    expect(() =>
+      loadConfiguration({ NODE_ENV: 'production', JWT_SECRET }),
+    ).toThrow(/DATABASE_URL/);
   });
 
   it('rejects invalid PORT and SWAGGER_ENABLED values', () => {
-    expect(() => loadConfiguration({ JWT_SECRET, PORT: 'abc' })).toThrow(
-      /PORT/,
-    );
-    expect(() => loadConfiguration({ JWT_SECRET, PORT: '70000' })).toThrow(
-      /PORT/,
-    );
     expect(() =>
-      loadConfiguration({ JWT_SECRET, SWAGGER_ENABLED: 'maybe' }),
+      loadConfiguration({ JWT_SECRET, DATABASE_URL, PORT: 'abc' }),
+    ).toThrow(/PORT/);
+    expect(() =>
+      loadConfiguration({ JWT_SECRET, DATABASE_URL, PORT: '70000' }),
+    ).toThrow(/PORT/);
+    expect(() =>
+      loadConfiguration({
+        JWT_SECRET,
+        DATABASE_URL,
+        SWAGGER_ENABLED: 'maybe',
+      }),
     ).toThrow(/SWAGGER_ENABLED/);
   });
 });
