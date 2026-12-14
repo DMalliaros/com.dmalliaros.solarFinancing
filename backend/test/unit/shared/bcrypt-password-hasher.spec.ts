@@ -4,7 +4,7 @@ import { createTestConfiguration } from '../../support/configuration.js';
 
 function createHasher(): BcryptPasswordHasher {
   return new BcryptPasswordHasher(
-    createTestConfiguration('postgres://notes:notes@localhost:5432/notes'),
+    createTestConfiguration('postgres://user:pass@localhost:5432/db'),
   );
 }
 
@@ -35,7 +35,7 @@ describe('BcryptPasswordHasher', () => {
 
   it('uses the rounds from the injected configuration', async () => {
     const config = createTestConfiguration(
-      'postgres://notes:notes@localhost:5432/notes',
+      'postgres://user:pass@localhost:5432/db',
     );
     config.auth.bcryptRounds = 5;
 

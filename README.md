@@ -2,17 +2,17 @@
 
 A personal starter template for a **React (Vite)** frontend and a **NestJS** backend, both TypeScript, managed with **Yarn 4**, with **PostgreSQL** persistence running in Docker.
 
-The template ships working vertical slices — authentication/users and per-user notes — so the full path from React through the Vite proxy, Nest controller, guards, service, repository contract, and PostgreSQL is proven rather than theoretical.
+The template ships a working vertical slice — authentication and users — so the full path from React through the Vite proxy, Nest controller, guards, service, repository contract, and PostgreSQL is proven rather than theoretical.
 
 ## What is included
 
-- React 19 + Vite 8 + TypeScript 7 frontend with Bootstrap 5, including a small login flow, session-stored bearer token, forced password-change screen, and per-user notes page.
+- React 19 + Vite 8 + TypeScript 7 frontend with Bootstrap 5, including a small login flow, session-stored bearer token, and forced password-change screen.
 - NestJS 12 backend with TypeScript 6, global `/api` prefix, validation, and CORS support.
 - PostgreSQL persistence via TypeORM entities, repository contracts, and migrations (`pg` driver).
-- Authentication and authorization: local username/password login with bcrypt, JWT bearer tokens (`@nestjs/jwt` signing, `@nestjs/passport` + `passport-jwt` verification), global JWT/role/forced-password-change guards, admin-only user administration, soft-deleted users, and per-user notes.
+- Authentication and authorization: local username/password login with bcrypt, JWT bearer tokens (`@nestjs/jwt` signing, `@nestjs/passport` + `passport-jwt` verification), global JWT/role/forced-password-change guards, and admin-only user administration and soft-deleted users.
 - Two configuration profiles (`staging` and `production`) selected by `NODE_ENV`, injected as typed configuration.
 - A bootstrap admin CLI (`yarn admin:create`).
-- A pragmatic ports-and-adapters structure for the `auth`, `users`, and `notes` features.
+- A pragmatic ports-and-adapters structure for the `auth` and `users` features.
 - Correlation IDs (`X-Correlation-ID`) honored from the frontend, echoed on every response, and carried by structured logs.
 - Swagger UI and OpenAPI JSON for the API, including bearer authentication.
 - oxlint + Prettier in both apps, Vitest on the backend, and a root Yarn command surface.
@@ -95,7 +95,6 @@ Per-app commands work too, for example `yarn --cwd backend start:dev` and `yarn 
 │   ├── src/auth/                 # login, JWT strategy/guards, provider seam, decorators
 │   ├── src/users/                # users domain/repository/service/controller
 │   ├── src/database/             # global TypeORM DataSource factory, migrations, registry
-│   ├── src/notes/                # per-user notes feature slice
 │   ├── src/health/               # public health endpoint + response contract
 │   ├── src/shared/correlation/   # correlation contract, context, middleware, correlatedFetch
 │   ├── src/shared/logging/       # pino config, app logger, logging module
@@ -113,13 +112,13 @@ Per-app commands work too, for example `yarn --cwd backend start:dev` and `yarn 
 Each feature is a self-contained slice:
 
 ```text
-notes/
+users/
 ├── domain/          # pure interfaces and factories
 ├── repository/      # repository contract + Postgres adapter
 ├── service/         # service contract + implementation
 ├── controller/      # HTTP boundary
 ├── contracts/       # request/response classes (validation + Swagger)
-└── notes.module.ts  # wiring
+└── users.module.ts  # wiring
 ```
 
 Rules:
@@ -156,10 +155,10 @@ Bcrypt rounds, JWT issuer/audience/TTL, auth provider, and the Swagger default a
 - **Login:** `POST /api/v1/auth/login` with `{ username, password }` returns a JWT access token (`tokenType: "Bearer"`, `expiresIn`, `user`). Tokens are signed with HS256 and the profile's secret, issuer, audience, and TTL; claims are `sub`, `username`, `role`, and `pwdChangeRequired`.
 - **Protected routes:** every route is protected by default. Only `GET /api/v1/health` and `POST /api/v1/auth/login` are `@Public()`. Send `Authorization: Bearer <token>`.
 - **Guards (in order):** `JwtAuthGuard` (`@nestjs/passport` + `passport-jwt` `JwtStrategy`), `RolesGuard` (`@Roles(...)`), and `MustChangePasswordGuard`. Users with `mustChangePassword: true` may only call `GET /api/v1/users/me` and `PUT /api/v1/users/me/password` until they change it and re-login.
-- **Roles:** user administration (`POST /api/v1/users`, `DELETE /api/v1/users/:id`, `POST /api/v1/users/:id/password-reset`) is admin-only. Notes are strictly per-user; admins do not get cross-user note access.
+- **Roles:** user administration (`POST /api/v1/users`, `DELETE /api/v1/users/:id`, `POST /api/v1/users/:id/password-reset`) is admin-only.
 - **Password reset:** an admin reset generates a one-time temporary password, returns it once, stores only its hash, and sets `mustChangePassword: true`. Users change their own password with their current password. There is no "retrieve/decrypt password" endpoint.
 - **Soft delete:** removing a user sets `deleted_at`. They can no longer log in and their username/email become reusable by active users. Access tokens are stateless, so an already-issued token remains valid until it expires (at most the profile TTL).
-- **Identity-provider seam:** `AuthProvider` currently has the `LocalAuthProvider` implementation. An OIDC/SAML provider can be added later behind the same contract without changing guards, roles, or notes. The local provider uses a cached dummy bcrypt hash on unknown usernames to reduce timing leakage.
+- **Identity-provider seam:** `AuthProvider` currently has the `LocalAuthProvider` implementation. An OIDC/SAML provider can be added later behind the same contract without changing guards or roles. The local provider uses a cached dummy bcrypt hash on unknown usernames to reduce timing leakage.
 
 ### Correlation IDs and logging
 
@@ -175,7 +174,7 @@ Every request carries exactly one correlation ID:
 
 ### Copying a module
 
-1. Copy `backend/src/notes/` to `backend/src/<feature>/`.
+1. Copy `backend/src/users/` to `backend/src/<feature>/`.
 2. Rename files, interfaces, classes, controller route, contracts, and the table name.
 3. Add a TypeORM entity, register it in `backend/src/database/data-source.ts`, add `TypeOrmModule.forFeature([<Entity>])` to the feature module, and update the provider aliases.
 4. Generate a migration with `yarn db:migrate:dev src/database/migrations/<Feature>` and add the generated class to `backend/src/database/migrations/index.ts`.
@@ -198,7 +197,7 @@ Start from `backend/.env.example`.
 | `PORT` | `4000` | HTTP port |
 | `LOG_LEVEL` | profile default (`info`; `silent` in tests) | pino log level |
 | `CORS_ORIGIN` | unset | Comma-separated allowed origins; CORS is off when unset |
-| `DATABASE_URL` | `postgres://notes:notes@localhost:5432/notes` | Postgres connection string; matches Compose. Append `?sslmode=require` when the database requires TLS. |
+| `DATABASE_URL` | `postgres://solar_financing:solar_financing@localhost:5432/solar_financing` | Postgres connection string; matches Compose. Append `?sslmode=require` when the database requires TLS. |
 | `SWAGGER_ENABLED` | profile default (`true` staging, `false` production) | Serve `/api/docs` |
 | `ADMIN_USERNAME` | none | Bootstrap CLI only (`yarn admin:create`) |
 | `ADMIN_EMAIL` | none | Bootstrap CLI only |
@@ -228,7 +227,6 @@ Both apps commit `.env.example`; `.env` files are gitignored.
 - PostgreSQL through TypeORM's `DataSource` and repositories. `synchronize` is always off; entities are the schema source of truth.
 - `DatabaseModule` is global: it wires `TypeOrmModule.forRootAsync` from the injected `Configuration` (`DATABASE_URL`), sets `retryAttempts: 1`, and closes the DataSource on shutdown.
 - `users` stores identity, bcrypt hash, role, `must_change_password`, timestamps, and `deleted_at`; partial unique indexes enforce username/email uniqueness among active users only.
-- `notes` stores `id`, `owner_id` (nullable for legacy rows, foreign key to `users` with `ON DELETE SET NULL`), `text`, and `created_at`. New notes always carry the owner from the JWT; queries filter by owner. Pre-existing rows with `owner_id = NULL` are invisible; `yarn db:reset` gives a clean database.
 - Migrations are TypeScript classes in `backend/src/database/migrations/`, registered in `migrations/index.ts` and committed.
 - Generate migrations with `yarn db:migrate:dev src/database/migrations/<Name>`, apply them with `yarn db:migrate`, and revert the latest with `yarn db:migrate:revert`. The TypeORM CLI runs through `tsx` because the backend is ESM, using the entrypoint in `backend/scripts/typeorm-data-source.ts` (kept outside `src/` and not compiled into `dist/`). The app and tests use the side-effect-free `createDataSourceOptions()` helper in `src/database/data-source.ts`.
 - Local Postgres runs in Docker Compose (`compose.yaml`, `postgres:18-alpine`). The volume targets `/var/lib/postgresql`, the Postgres 18+ path; use `/var/lib/postgresql/data` for 17 and earlier.
@@ -256,8 +254,6 @@ Stop it with `yarn db:down` (keeps data) or recreate it with `yarn db:reset`, wh
 | `POST` | `/api/v1/users` | Admin | Creates a user (`username`, `email`, `password`, `role`); `201` |
 | `DELETE` | `/api/v1/users/:id` | Admin | Soft-deletes a user; `204` |
 | `POST` | `/api/v1/users/:id/password-reset` | Admin | Returns a one-time temporary password; sets `mustChangePassword`; `200` with `Cache-Control: no-store` |
-| `GET` | `/api/v1/notes` | Authenticated | Returns the caller's notes, newest-first |
-| `POST` | `/api/v1/notes` | Authenticated | Creates a note for the caller; body `{ "text": "..." }` (1–500 chars) |
 | `GET` | `/api/v1/health` | Public | Returns `{ "status": "ok" }` |
 
 Example flow:
@@ -267,7 +263,7 @@ TOKEN=$(curl -s -X POST http://localhost:4000/api/v1/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"username":"admin","password":"<password>"}' | jq -r .accessToken)
 
-curl -s http://localhost:4000/api/v1/notes \
+curl -s http://localhost:4000/api/v1/users/me \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -283,8 +279,8 @@ yarn test
 yarn test:e2e
 ```
 
-- Unit tests live under `backend/test/unit/` and do not require Docker. They cover configuration profiles, bcrypt hashing, password policy, user lifecycle, auth provider/service/strategy/guards, and owner-scoped notes.
-- E2E tests live under `backend/test/e2e/` and require Docker: each file starts its own Postgres container through Testcontainers and runs the TypeORM migrations. They cover login/token rejection, role enforcement, forced password change, admin user administration, per-user note isolation, correlation headers, migrations, repositories, and module wiring. If Docker is not running, the suite fails with an actionable message.
+- Unit tests live under `backend/test/unit/` and do not require Docker. They cover configuration profiles, bcrypt hashing, password policy, user lifecycle, and auth provider/service/strategy/guards.
+- E2E tests live under `backend/test/e2e/` and require Docker: each file starts its own Postgres container through Testcontainers and runs the TypeORM migrations. They cover login/token rejection, role enforcement, forced password change, admin user administration, correlation headers, migrations, repositories, and module wiring. If Docker is not running, the suite fails with an actionable message.
 - No tests live under `backend/src/`.
 
 ## VS Code debugging

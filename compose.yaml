@@ -2,9 +2,9 @@ services:
   postgres:
     image: ${POSTGRES_IMAGE:-postgres:18-alpine}
     environment:
-      POSTGRES_USER: notes
-      POSTGRES_PASSWORD: notes
-      POSTGRES_DB: notes
+      POSTGRES_USER: solar_financing
+      POSTGRES_PASSWORD: solar_financing
+      POSTGRES_DB: solar_financing
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -12,7 +12,7 @@ services:
       # For 17 and earlier, use /var/lib/postgresql/data instead.
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U notes -d notes"]
+      test: ["CMD-SHELL", "pg_isready -U solar_financing -d solar_financing"]
       interval: 2s
       timeout: 5s
       retries: 20

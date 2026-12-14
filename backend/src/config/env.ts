@@ -1,6 +1,3 @@
-export const DEFAULT_DATABASE_URL =
-  'postgres://notes:notes@localhost:5432/notes';
-
 function readOptionalString(
   env: NodeJS.ProcessEnv,
   key: string,
@@ -64,7 +61,11 @@ export function readLogLevel(env: NodeJS.ProcessEnv, fallback: string): string {
 }
 
 export function readDatabaseUrl(env: NodeJS.ProcessEnv): string {
-  return readOptionalString(env, 'DATABASE_URL') ?? DEFAULT_DATABASE_URL;
+  const value = readOptionalString(env, 'DATABASE_URL');
+  if (value === undefined) {
+    throw new Error('DATABASE_URL must be set.');
+  }
+  return value;
 }
 
 export function requireSecret(

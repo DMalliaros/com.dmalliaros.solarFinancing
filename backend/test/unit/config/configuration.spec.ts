@@ -92,7 +92,7 @@ describe('configuration profiles', () => {
     expect(config.app.logLevel).toBe('silent');
     expect(config.app.nodeEnv).toBe('test');
     expect(config.database.url).toBe(
-      'postgres://notes:notes@localhost:5432/notes',
+      'postgres://user:pass@localhost:5432/db',
     );
   });
 
