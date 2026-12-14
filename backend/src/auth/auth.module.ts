@@ -5,6 +5,7 @@ import { PassportModule } from '@nestjs/passport';
 import { CONFIGURATION, type Configuration } from '../config/configuration.js';
 import { UsersModule } from '../users/users.module.js';
 import { AuthController } from './controller/auth.controller.js';
+import { RegisterController } from './controller/register.controller.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { MustChangePasswordGuard } from './guards/must-change-password.guard.js';
 import { RolesGuard } from './guards/roles.guard.js';
@@ -32,7 +33,7 @@ import { JwtStrategy } from './strategies/jwt.strategy.js';
       }),
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, RegisterController],
   providers: [
     JwtStrategy,
     LocalAuthProvider,

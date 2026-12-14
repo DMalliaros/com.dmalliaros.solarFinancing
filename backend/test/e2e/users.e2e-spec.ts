@@ -78,103 +78,99 @@ describe('Users API (e2e)', () => {
     expect(response.body).not.toHaveProperty('deletedAt');
   });
 
-  it('admin creates users and rejects invalid or duplicate input', async () => {
-    const admin = await seedAdmin();
-
+  it('registers a plain user without authentication and ignores any supplied role', async () => {
     const created = await request(app.getHttpServer())
       .post('/api/v1/users')
-      .set('Authorization', bearer(admin.token))
       .send({
         fullName: ' Bob Jones ',
         email: ' Bob@Example.com ',
-        password: NEW_PASSWORD,
-        role: Role.User,
-      })
-      .expect(201);
-
-    expect(created.body).toMatchObject({
-      fullName: 'Bob Jones',
-      email: 'bob@example.com',
-      role: Role.User,
-      mustChangePassword: false,
-    });
-    expect(created.body).not.toHaveProperty('passwordHash');
-
-    await request(app.getHttpServer())
-      .post('/api/v1/users')
-      .set('Authorization', bearer(admin.token))
-      .send({
-        fullName: 'Alice Admin',
-        email: 'alice-admin@example.com',
         password: NEW_PASSWORD,
         role: Role.Admin,
       })
       .expect(201);
 
-    await request(app.getHttpServer())
-      .post('/api/v1/users')
-      .set('Authorization', bearer(admin.token))
-      .send({
-        fullName: 'Another Bob',
+    expect(created.headers['cache-control']).toBe('no-store');
+    expect(created.body).toMatchObject({
+      tokenType: 'Bearer',
+      expiresIn: 3600,
+      user: {
+        fullName: 'Bob Jones',
         email: 'bob@example.com',
-        password: NEW_PASSWORD,
         role: Role.User,
-      })
+        mustChangePassword: false,
+      },
+    });
+    expect(created.body.accessToken).toEqual(expect.any(String));
+    expect(created.body.user).not.toHaveProperty('passwordHash');
+
+    await request(app.getHttpServer())
+      .get('/api/v1/users/me')
+      .set('Authorization', bearer(created.body.accessToken as string))
+      .expect(200)
+      .expect((res) => {
+        expect(res.body).toMatchObject({
+          fullName: 'Bob Jones',
+          email: 'bob@example.com',
+          role: Role.User,
+        });
+      });
+
+    await expect(
+      loginAs(app, 'bob@example.com', NEW_PASSWORD),
+    ).resolves.toEqual(expect.any(String));
+  });
+
+  it('rejects duplicate emails but allows duplicate full names and invalid input', async () => {
+    const register = (body: Record<string, unknown>) =>
+      request(app.getHttpServer()).post('/api/v1/users').send(body);
+
+    await register({
+      fullName: 'Bob Jones',
+      email: 'bob@example.com',
+      password: NEW_PASSWORD,
+    }).expect(201);
+
+    await register({
+      fullName: 'Bob Jones',
+      email: 'bob.jones@example.com',
+      password: NEW_PASSWORD,
+    }).expect(201);
+
+    await register({
+      fullName: 'Another Bob',
+      email: 'bob@example.com',
+      password: NEW_PASSWORD,
+    })
       .expect(409)
       .expect((res) => {
         expect(res.body).toMatchObject({ message: 'Email already exists' });
       });
-
-    await request(app.getHttpServer())
-      .post('/api/v1/users')
-      .set('Authorization', bearer(admin.token))
-      .send({
-        fullName: 'Bob Jones',
-        email: 'bob.jones@example.com',
-        password: NEW_PASSWORD,
-        role: Role.User,
-      })
-      .expect(201);
 
     const invalidBodies = [
       {
         fullName: '',
         email: 'ok@example.com',
         password: NEW_PASSWORD,
-        role: Role.User,
       },
       {
         fullName: 'x'.repeat(101),
         email: 'ok@example.com',
         password: NEW_PASSWORD,
-        role: Role.User,
       },
       {
         fullName: 'Valid Name',
         email: 'not-an-email',
         password: NEW_PASSWORD,
-        role: Role.User,
       },
       {
         fullName: 'Valid Name',
         email: 'valid@example.com',
         password: 'short',
-        role: Role.User,
-      },
-      {
-        fullName: 'Valid Name',
-        email: 'valid@example.com',
-        password: NEW_PASSWORD,
-        role: 'owner',
       },
     ];
 
     for (const body of invalidBodies) {
-      await request(app.getHttpServer())
-        .post('/api/v1/users')
-        .set('Authorization', bearer(admin.token))
-        .send(body)
-        .expect(400);
+      await register(body).expect(400);
     }
   });
 

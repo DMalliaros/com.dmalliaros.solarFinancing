@@ -184,19 +184,16 @@ describe('Auth API (e2e)', () => {
     }
   });
 
-  it('requires the admin role for user administration', async () => {
+  it('keeps admin-only user administration endpoints protected', async () => {
     const user = await seedUser(app);
     const token = await loginAs(app, user.email, user.password);
+    const url = `/api/v1/users/${user.id}/password-reset`;
+
+    await request(app.getHttpServer()).post(url).expect(401);
 
     const response = await request(app.getHttpServer())
-      .post('/api/v1/users')
+      .post(url)
       .set('Authorization', `Bearer ${token}`)
-      .send({
-        fullName: 'New User',
-        email: 'newuser@example.com',
-        password: 'AnotherCorrectHorseBattery',
-        role: Role.User,
-      })
       .expect(403);
 
     expect(response.body).toMatchObject({
@@ -204,24 +201,27 @@ describe('Auth API (e2e)', () => {
     });
   });
 
-  it('allows an admin to create a user', async () => {
-    const admin = await seedUser(app, {
-      fullName: 'Admin User',
-      email: 'admin@example.com',
-      role: Role.Admin,
-    });
-    const token = await loginAs(app, admin.email, admin.password);
-
-    await request(app.getHttpServer())
+  it('allows unauthenticated self-registration and always assigns the user role', async () => {
+    const response = await request(app.getHttpServer())
       .post('/api/v1/users')
-      .set('Authorization', `Bearer ${token}`)
       .send({
         fullName: 'New User',
         email: 'newuser@example.com',
         password: 'AnotherCorrectHorseBattery',
-        role: Role.User,
+        role: Role.Admin,
       })
       .expect(201);
+
+    expect(response.body).toMatchObject({
+      tokenType: 'Bearer',
+      user: {
+        fullName: 'New User',
+        email: 'newuser@example.com',
+        role: Role.User,
+        mustChangePassword: false,
+      },
+    });
+    expect(response.body.accessToken).toEqual(expect.any(String));
   });
 
   it('restricts users who must change their password to profile and password routes', async () => {
