@@ -10,6 +10,7 @@ export class RoutingURL {
   static readonly quotes = {
     v1: {
       root: 'quotes',
+      adminRoot: 'quotes/admin',
     },
   };
 

@@ -59,6 +59,7 @@ describe('Auth API (e2e)', () => {
     expect(response.body).toMatchObject({
       tokenType: 'Bearer',
       expiresIn: 3600,
+      role: Role.User,
       user: {
         id: user.id,
         fullName: 'Alice Smith',
@@ -91,6 +92,24 @@ describe('Auth API (e2e)', () => {
     expect(response.body.user).toMatchObject({
       id: user.id,
       email: 'alice@example.com',
+    });
+    expect(response.body.role).toBe(Role.User);
+  });
+
+  it('returns the admin role for an admin login', async () => {
+    const admin = await seedUser(app, {
+      email: 'admin@example.com',
+      role: Role.Admin,
+    });
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: admin.email, password: admin.password })
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      role: Role.Admin,
+      user: { role: Role.Admin },
     });
   });
 
@@ -214,6 +233,7 @@ describe('Auth API (e2e)', () => {
 
     expect(response.body).toMatchObject({
       tokenType: 'Bearer',
+      role: Role.User,
       user: {
         fullName: 'New User',
         email: 'newuser@example.com',

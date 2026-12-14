@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { UserResponse } from '../../users/contracts/user.response.js';
+import { Role } from '../../users/domain/role.js';
 import type { AuthenticatedUser } from '../domain/authenticated-user.js';
 
 export interface LoginResultLike {
@@ -22,6 +23,13 @@ export class LoginResponse {
   })
   expiresIn!: number;
 
+  @ApiProperty({
+    enum: Role,
+    example: Role.User,
+    description: 'The type (role) of the authenticated user',
+  })
+  role!: Role;
+
   @ApiProperty({ type: UserResponse })
   user!: UserResponse;
 
@@ -30,6 +38,7 @@ export class LoginResponse {
     response.accessToken = result.accessToken;
     response.tokenType = result.tokenType;
     response.expiresIn = result.expiresIn;
+    response.role = result.user.role;
     response.user = UserResponse.from(result.user);
     return response;
   }

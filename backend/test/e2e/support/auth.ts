@@ -62,6 +62,31 @@ export async function loginAs(
   return (response.body as { accessToken: string }).accessToken;
 }
 
+export interface AuthenticatedUser extends SeededUser {
+  token: string;
+}
+
+export async function createUser(
+  app: INestApplication,
+  options: SeedUserOptions = {},
+): Promise<AuthenticatedUser> {
+  const user = await seedUser(app, options);
+  const token = await loginAs(app, user.email, user.password);
+  return { ...user, token };
+}
+
+export async function createAdmin(
+  app: INestApplication,
+  options: SeedUserOptions = {},
+): Promise<AuthenticatedUser> {
+  return createUser(app, {
+    fullName: 'Admin User',
+    email: 'admin@example.com',
+    ...options,
+    role: Role.Admin,
+  });
+}
+
 export function bearer(token: string): string {
   return `Bearer ${token}`;
 }

@@ -1,12 +1,29 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import type { Quote } from '../../../src/quotes/domain/quote.js';
+import {
+  createQuote,
+  type AdminQuote,
+  type AdminQuoteListOptions,
+  type Quote,
+  type QuoteOwner,
+} from '../../../src/quotes/domain/quote.js';
 import { QuoteRepository } from '../../../src/quotes/repository/quote.repository.js';
 import { QuotesServiceImpl } from '../../../src/quotes/service/quotes.service.impl.js';
 import { createTestConfiguration } from '../../support/configuration.js';
 
 const OWNER_ID = '00000000-0000-4000-8000-000000000001';
 const OTHER_OWNER_ID = '00000000-0000-4000-8000-000000000002';
+
+const OWNERS = new Map<string, QuoteOwner>([
+  [
+    OWNER_ID,
+    { id: OWNER_ID, fullName: 'Alice Smith', email: 'alice@example.com' },
+  ],
+  [
+    OTHER_OWNER_ID,
+    { id: OTHER_OWNER_ID, fullName: 'Bob Jones', email: 'bob@example.com' },
+  ],
+]);
 
 class InMemoryQuoteRepository extends QuoteRepository {
   private readonly quotes: Quote[] = [];
@@ -26,6 +43,21 @@ class InMemoryQuoteRepository extends QuoteRepository {
       .slice(0, limit);
   }
 
+  async findAllWithOwner(
+    options: AdminQuoteListOptions,
+  ): Promise<AdminQuote[]> {
+    const search = options.search.trim().toLowerCase();
+    return this.quotes
+      .map((quote) => ({ ...quote, owner: OWNERS.get(quote.ownerId)! }))
+      .filter(
+        (quote) =>
+          quote.owner.fullName.toLowerCase().includes(search) ||
+          quote.owner.email.toLowerCase().includes(search),
+      )
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, options.limit);
+  }
+
   async save(quote: Quote): Promise<void> {
     this.quotes.push(quote);
   }
@@ -39,6 +71,20 @@ const INPUT = {
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+async function serviceQuote(
+  repository: QuoteRepository,
+  ownerId: string,
+  input: typeof INPUT,
+  index: number,
+): Promise<Quote> {
+  const quote = createQuote(ownerId, input, {
+    expirationDays: 7,
+    now: new Date(Date.UTC(2026, 0, 1, 0, 0, index)),
+  });
+  await repository.save(quote);
+  return quote;
+}
 
 function createService(
   repository: QuoteRepository,
@@ -144,6 +190,47 @@ describe('QuotesServiceImpl', () => {
 
     const listed = await service.list(OWNER_ID);
     expect(listed.map((quote) => quote.address)).toEqual(['Newer', 'Older']);
+  });
+
+  it('lists all users quotes with owner info, newest first', async () => {
+    const repository = new InMemoryQuoteRepository();
+    const quote = await serviceQuote(repository, OWNER_ID, INPUT, 0);
+    const otherQuote = await serviceQuote(
+      repository,
+      OTHER_OWNER_ID,
+      { ...INPUT, address: 'Bob home' },
+      1,
+    );
+
+    const service = createService(repository);
+    const listed = await service.listAll('EXAMPLE.COM');
+
+    expect(listed.map((item) => item.id)).toEqual([otherQuote.id, quote.id]);
+    expect(listed[0].owner).toEqual({
+      id: OTHER_OWNER_ID,
+      fullName: 'Bob Jones',
+      email: 'bob@example.com',
+    });
+  });
+
+  it('filters admin quotes by owner name or email case-insensitively', async () => {
+    const repository = new InMemoryQuoteRepository();
+    const aliceQuote = await serviceQuote(repository, OWNER_ID, INPUT, 0);
+    const bobQuote = await serviceQuote(
+      repository,
+      OTHER_OWNER_ID,
+      { ...INPUT, address: 'Bob home' },
+      1,
+    );
+    const service = createService(repository);
+
+    await expect(
+      service.listAll(' ALICE ').then((listed) => listed.map((q) => q.id)),
+    ).resolves.toEqual([aliceQuote.id]);
+    await expect(
+      service.listAll('bob@example').then((listed) => listed.map((q) => q.id)),
+    ).resolves.toEqual([bobQuote.id]);
+    await expect(service.listAll('nobody')).resolves.toEqual([]);
   });
 
   it('returns only the latest 50 quotes', async () => {
