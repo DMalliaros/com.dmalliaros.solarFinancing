@@ -27,7 +27,6 @@ The template ships working vertical slices — authentication/users and owner-sc
 - CI pipelines.
 - Shared DTO package (types are copied deliberately).
 - Yarn workspaces (the apps keep independent lockfiles).
-- React Router or a state-management library.
 - Frontend tests.
 
 ## Prerequisites
