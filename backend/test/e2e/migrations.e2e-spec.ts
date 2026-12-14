@@ -22,17 +22,12 @@ describe('TypeORM migrations', () => {
     await container.stop();
   });
 
-  it('creates the notes table with owner_id and records both migrations', async () => {
-    const columns = await dataSource.query<{ column_name: string }[]>(
-      "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'notes' ORDER BY ordinal_position",
+  it('removes the notes table and records all migrations', async () => {
+    const notesTables = await dataSource.query<{ table_name: string }[]>(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'notes'",
     );
 
-    expect(columns.map((row) => row.column_name)).toEqual([
-      'id',
-      'text',
-      'created_at',
-      'owner_id',
-    ]);
+    expect(notesTables).toEqual([]);
 
     const applied = await dataSource.query<{ name: string }[]>(
       'SELECT name FROM migrations ORDER BY id',
@@ -41,6 +36,8 @@ describe('TypeORM migrations', () => {
     expect(applied.map((row) => row.name)).toEqual([
       'Init1797094231654',
       'AddUsersAndNoteOwners1797244201560',
+      'DropNotes1797266452385',
+      'CreateQuotes1797266452386',
     ]);
   });
 
@@ -74,13 +71,38 @@ describe('TypeORM migrations', () => {
     ).rejects.toMatchObject({ code: '23514' });
   });
 
-  it('creates the active-user unique indexes and the notes owner FK/index', async () => {
+  it('creates the quotes table with its columns, risk-band constraint, indexes, and owner FK', async () => {
+    const columns = await dataSource.query<{ column_name: string }[]>(
+      "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'quotes' ORDER BY ordinal_position",
+    );
+
+    expect(columns.map((row) => row.column_name)).toEqual([
+      'id',
+      'owner_id',
+      'address',
+      'monthly_consumption_kwh',
+      'system_size_kw',
+      'down_payment',
+      'currency',
+      'system_price',
+      'principal',
+      'risk_band',
+      'apr',
+      'offers',
+      'created_at',
+    ]);
+
+    const checks = await dataSource.query<{ conname: string }[]>(
+      "SELECT conname FROM pg_constraint WHERE conname = 'CK_quotes_risk_band'",
+    );
+    expect(checks).toHaveLength(1);
+
     const indexes = await dataSource.query<{ indexname: string }[]>(
-      "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname IN ('UX_users_username_active', 'UX_users_email_active', 'IX_notes_owner_id') ORDER BY indexname",
+      "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname IN ('UX_users_username_active', 'UX_users_email_active', 'IX_quotes_owner_id') ORDER BY indexname",
     );
 
     expect(indexes.map((row) => row.indexname)).toEqual([
-      'IX_notes_owner_id',
+      'IX_quotes_owner_id',
       'UX_users_email_active',
       'UX_users_username_active',
     ]);
@@ -88,17 +110,17 @@ describe('TypeORM migrations', () => {
     const foreignKeys = await dataSource.query<
       { conname: string; confdeltype: string }[]
     >(
-      "SELECT conname, confdeltype FROM pg_constraint WHERE conname = 'FK_notes_owner' AND contype = 'f'",
+      "SELECT conname, confdeltype FROM pg_constraint WHERE conname = 'FK_quotes_owner' AND contype = 'f'",
     );
 
     expect(foreignKeys).toEqual([
-      { conname: 'FK_notes_owner', confdeltype: 'n' },
+      { conname: 'FK_quotes_owner', confdeltype: 'c' },
     ]);
   });
 
-  it('enforces the notes owner foreign key and nulls it on hard delete', async () => {
+  it('enforces the quotes owner foreign key, risk band, and cascade delete', async () => {
     const ownerId = '00000000-0000-4000-8000-000000000002';
-    const noteId = '00000000-0000-4000-8000-000000000003';
+    const quoteId = '00000000-0000-4000-8000-000000000003';
 
     await dataSource.query(
       `INSERT INTO users ("id", "username", "email", "password_hash") VALUES ($1, 'owner', 'owner@example.com', 'hash')`,
@@ -107,23 +129,35 @@ describe('TypeORM migrations', () => {
 
     await expect(
       dataSource.query(
-        `INSERT INTO notes ("id", "text", "created_at", "owner_id") VALUES ($1, 'orphan', now(), $2)`,
-        [noteId, '00000000-0000-4000-8000-000000000099'],
+        `INSERT INTO quotes ("id", "owner_id", "address", "monthly_consumption_kwh", "system_size_kw", "down_payment", "system_price", "principal", "risk_band", "apr", "offers", "created_at") VALUES ($1, $2, 'orphan', 500, 5, 0, 6000, 6000, 'A', 6.9, '[]', now())`,
+        [quoteId, '00000000-0000-4000-8000-000000000099'],
       ),
     ).rejects.toMatchObject({ code: '23503' });
 
+    await expect(
+      dataSource.query(
+        `INSERT INTO quotes ("id", "owner_id", "address", "monthly_consumption_kwh", "system_size_kw", "down_payment", "system_price", "principal", "risk_band", "apr", "offers", "created_at") VALUES ($1, $2, 'bad-band', 500, 5, 0, 6000, 6000, 'D', 6.9, '[]', now())`,
+        [quoteId, ownerId],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+
     await dataSource.query(
-      `INSERT INTO notes ("id", "text", "created_at", "owner_id") VALUES ($1, 'owned', now(), $2)`,
-      [noteId, ownerId],
+      `INSERT INTO quotes ("id", "owner_id", "address", "monthly_consumption_kwh", "system_size_kw", "down_payment", "system_price", "principal", "risk_band", "apr", "offers", "created_at") VALUES ($1, $2, 'owned', 500, 5, 0, 6000, 6000, 'A', 6.9, '[]', now())`,
+      [quoteId, ownerId],
     );
+
+    const currencyRows = await dataSource.query<{ currency: string }[]>(
+      `SELECT "currency" FROM quotes WHERE "id" = $1`,
+      [quoteId],
+    );
+    expect(currencyRows).toEqual([{ currency: 'EUR' }]);
 
     await dataSource.query(`DELETE FROM users WHERE "id" = $1`, [ownerId]);
 
-    const rows = await dataSource.query<{ owner_id: string | null }[]>(
-      `SELECT "owner_id" FROM notes WHERE "id" = $1`,
-      [noteId],
+    const rows = await dataSource.query<{ count: number }[]>(
+      `SELECT count(*)::int AS count FROM quotes WHERE "id" = $1`,
+      [quoteId],
     );
-
-    expect(rows).toEqual([{ owner_id: null }]);
+    expect(rows).toEqual([{ count: 0 }]);
   });
 });

@@ -40,7 +40,7 @@ describe('TypeOrmUserRepository', () => {
   });
 
   beforeEach(async () => {
-    await dataSource.query('TRUNCATE notes, users');
+    await dataSource.query('TRUNCATE quotes, users');
   });
 
   function buildUser(overrides: Partial<CreateUserInput> = {}): User {

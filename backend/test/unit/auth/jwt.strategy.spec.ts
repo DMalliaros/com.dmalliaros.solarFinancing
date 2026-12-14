@@ -7,7 +7,7 @@ import { createTestConfiguration } from '../../support/configuration.js';
 const USER_ID = '3f0f4c2a-7b1d-4f3e-9a8b-1c2d3e4f5a6b';
 
 const strategy = new JwtStrategy(
-  createTestConfiguration('postgres://notes:notes@localhost:5432/notes'),
+  createTestConfiguration('postgres://solar_financing:solar_financing@localhost:5432/solar_financing'),
 );
 
 describe('JwtStrategy.validate', () => {

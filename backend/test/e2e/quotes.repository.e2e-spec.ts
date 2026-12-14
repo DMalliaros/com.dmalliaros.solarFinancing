@@ -1,0 +1,98 @@
+import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { randomUUID } from 'node:crypto';
+import { DataSource } from 'typeorm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createDataSourceOptions } from '../../src/database/data-source.js';
+import { createQuote, type Quote } from '../../src/quotes/domain/quote.js';
+import { QuoteEntity } from '../../src/quotes/repository/quote.entity.js';
+import { TypeOrmQuoteRepository } from '../../src/quotes/repository/typeorm-quote.repository.js';
+import { startTestDatabase } from './support/test-database.js';
+
+describe('TypeOrmQuoteRepository', () => {
+  let container: StartedPostgreSqlContainer;
+  let dataSource: DataSource;
+  let repository: TypeOrmQuoteRepository;
+
+  beforeAll(async () => {
+    container = await startTestDatabase();
+    dataSource = new DataSource(
+      createDataSourceOptions(container.getConnectionUri()),
+    );
+    await dataSource.initialize();
+    await dataSource.runMigrations();
+    repository = new TypeOrmQuoteRepository(
+      dataSource.getRepository(QuoteEntity),
+    );
+  });
+
+  afterAll(async () => {
+    await dataSource.destroy();
+    await container.stop();
+  });
+
+  beforeEach(async () => {
+    await dataSource.query('TRUNCATE quotes, users');
+  });
+
+  async function seedOwner(username: string, email: string): Promise<string> {
+    const id = randomUUID();
+    await dataSource.query(
+      `INSERT INTO users ("id", "username", "email", "password_hash") VALUES ($1, $2, $3, 'hash')`,
+      [id, username, email],
+    );
+    return id;
+  }
+
+  function buildQuote(ownerId: string, address: string): Quote {
+    return createQuote(ownerId, {
+      address,
+      monthlyConsumptionKwh: 500,
+      systemSizeKw: 5,
+      downPayment: 1000,
+    });
+  }
+
+  it('persists and reads quotes scoped to their owner', async () => {
+    const ownerId = await seedOwner('alice', 'alice@example.com');
+    const otherOwnerId = await seedOwner('bob', 'bob@example.com');
+
+    const quote = buildQuote(ownerId, 'Alice home');
+    const otherQuote = buildQuote(otherOwnerId, 'Bob home');
+
+    await repository.save(quote);
+    await repository.save(otherQuote);
+
+    await expect(
+      repository.findByIdForOwner(quote.id, ownerId),
+    ).resolves.toEqual(quote);
+    await expect(
+      repository.findByIdForOwner(quote.id, otherOwnerId),
+    ).resolves.toBeNull();
+    await expect(
+      repository.findByIdForOwner(randomUUID(), ownerId),
+    ).resolves.toBeNull();
+    await expect(repository.findAllByOwner(ownerId)).resolves.toEqual([quote]);
+    await expect(repository.findAllByOwner(otherOwnerId)).resolves.toEqual([
+      otherQuote,
+    ]);
+  });
+
+  it('rejects quotes for unknown users and deletes quotes when the user is hard-deleted', async () => {
+    const quote = buildQuote(randomUUID(), 'Orphan');
+    await expect(repository.save(quote)).rejects.toMatchObject({
+      code: '23503',
+    });
+
+    const ownerId = await seedOwner('alice', 'alice@example.com');
+    const owned = buildQuote(ownerId, 'Alice home');
+    await repository.save(owned);
+
+    await dataSource.query('DELETE FROM users WHERE "id" = $1', [ownerId]);
+
+    const rows = await dataSource.query<{ count: number }[]>(
+      'SELECT count(*)::int AS count FROM quotes WHERE "id" = $1',
+      [owned.id],
+    );
+    expect(rows).toEqual([{ count: 0 }]);
+  });
+});

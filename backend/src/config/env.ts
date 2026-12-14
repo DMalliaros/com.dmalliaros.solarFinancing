@@ -1,5 +1,5 @@
 export const DEFAULT_DATABASE_URL =
-  'postgres://notes:notes@localhost:5432/notes';
+  'postgres://solar_financing:solar_financing@localhost:5432/solar_financing';
 
 function readOptionalString(
   env: NodeJS.ProcessEnv,
@@ -10,9 +10,7 @@ function readOptionalString(
 }
 
 export function readNodeEnv(env: NodeJS.ProcessEnv): string {
-  return (
-    readOptionalString(env, 'NODE_ENV')?.toLowerCase() ?? 'development'
-  );
+  return readOptionalString(env, 'NODE_ENV')?.toLowerCase() ?? 'development';
 }
 
 export function readPort(env: NodeJS.ProcessEnv, fallback = 4000): number {

@@ -92,7 +92,7 @@ describe('configuration profiles', () => {
     expect(config.app.logLevel).toBe('silent');
     expect(config.app.nodeEnv).toBe('test');
     expect(config.database.url).toBe(
-      'postgres://notes:notes@localhost:5432/notes',
+      'postgres://solar_financing:solar_financing@localhost:5432/solar_financing',
     );
   });
 

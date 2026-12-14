@@ -21,11 +21,11 @@ describe('AppLogger', () => {
   it('logs fields unchanged outside a request context', () => {
     const { methods, appLogger } = createLogger();
 
-    appLogger.info('note created', { noteId: 'note-1' });
+    appLogger.info('quote created', { quoteId: 'quote-1' });
 
     expect(methods.info).toHaveBeenCalledWith(
-      { noteId: 'note-1' },
-      'note created',
+      { quoteId: 'quote-1' },
+      'quote created',
     );
   });
 

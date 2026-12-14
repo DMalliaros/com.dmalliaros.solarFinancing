@@ -7,9 +7,9 @@ export class RoutingURL {
     },
   };
 
-  static readonly notes = {
+  static readonly quotes = {
     v1: {
-      root: 'notes',
+      root: 'quotes',
     },
   };
 

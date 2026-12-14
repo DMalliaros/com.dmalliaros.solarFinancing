@@ -19,7 +19,7 @@ async function bootstrap() {
       app,
       new DocumentBuilder()
         .setTitle('Scaffolding API')
-        .setDescription('Authentication, users, notes, and health endpoints')
+        .setDescription('Authentication, users, quotes, and health endpoints')
         .setVersion('1.0')
         .addBearerAuth()
         .build(),
