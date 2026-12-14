@@ -110,6 +110,73 @@ describe('TypeOrmQuoteRepository', () => {
     ]);
   });
 
+  it('lists all quotes with owner info and filters by owner name or email', async () => {
+    const aliceId = await seedOwner('Alice Smith', 'alice@example.com');
+    const bobId = await seedOwner('Bob Jones', 'bob@example.com');
+    const aliceQuote = createQuote(
+      aliceId,
+      {
+        address: 'Alice home',
+        monthlyConsumptionKwh: 500,
+        systemSizeKw: 5,
+        downPayment: 1000,
+      },
+      { expirationDays: 7, now: new Date('2026-01-01T00:00:00.000Z') },
+    );
+    const bobQuote = createQuote(
+      bobId,
+      {
+        address: 'Bob home',
+        monthlyConsumptionKwh: 500,
+        systemSizeKw: 5,
+        downPayment: 1000,
+      },
+      { expirationDays: 7, now: new Date('2026-01-02T00:00:00.000Z') },
+    );
+    await repository.save(aliceQuote);
+    await repository.save(bobQuote);
+
+    const all = await repository.findAllWithOwner({ limit: 50 });
+    expect(all).toEqual([
+      {
+        ...bobQuote,
+        owner: {
+          id: bobId,
+          fullName: 'Bob Jones',
+          email: 'bob@example.com',
+        },
+      },
+      {
+        ...aliceQuote,
+        owner: {
+          id: aliceId,
+          fullName: 'Alice Smith',
+          email: 'alice@example.com',
+        },
+      },
+    ]);
+
+    await expect(
+      repository
+        .findAllWithOwner({ search: ' ALICE ', limit: 50 })
+        .then((quotes) => quotes.map((quote) => quote.id)),
+    ).resolves.toEqual([aliceQuote.id]);
+    await expect(
+      repository
+        .findAllWithOwner({ search: 'bob@example.com', limit: 50 })
+        .then((quotes) => quotes.map((quote) => quote.id)),
+    ).resolves.toEqual([bobQuote.id]);
+    await expect(
+      repository.findAllWithOwner({ search: '%', limit: 50 }),
+    ).resolves.toEqual([]);
+    await expect(
+      repository.findAllWithOwner({ search: '_', limit: 50 }),
+    ).resolves.toEqual([]);
+    await expect(
+      repository.findAllWithOwner({ limit: 1 }),
+    ).resolves.toHaveLength(1);
+  });
+
   it('rejects quotes for unknown users and deletes quotes when the user is hard-deleted', async () => {
     const quote = buildQuote(randomUUID(), 'Orphan');
     await expect(repository.save(quote)).rejects.toMatchObject({

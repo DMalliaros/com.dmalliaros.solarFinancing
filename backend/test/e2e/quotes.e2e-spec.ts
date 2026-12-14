@@ -304,6 +304,127 @@ describe('Quotes API (e2e)', () => {
       .expect(404);
   });
 
+  it('allows only admins to list all quotes with owner info and filter by owner', async () => {
+    const server = app.getHttpServer();
+
+    const aliceQuote = await createQuoteViaApi(app, token, {
+      address: 'Alice home',
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    const bob = await createUser(app, {
+      fullName: 'Bob Jones',
+      email: 'bob@example.com',
+    });
+    const bobQuote = await createQuoteViaApi(app, bob.token, {
+      address: 'Bob home',
+    });
+
+    await request(server).get('/api/v1/quotes/admin').expect(401);
+    await request(server)
+      .get('/api/v1/quotes/admin')
+      .set('Authorization', bearer(token))
+      .expect(403);
+
+    const admin = await createAdmin(app);
+
+    const all = await request(server)
+      .get('/api/v1/quotes/admin')
+      .set('Authorization', bearer(admin.token))
+      .expect(200);
+
+    expect(all.body.results.map((quote: { id: string }) => quote.id)).toEqual([
+      bobQuote.id,
+      aliceQuote.id,
+    ]);
+    expect(all.body.results[0]).toMatchObject({
+      id: bobQuote.id,
+      address: 'Bob home',
+      owner: {
+        id: bob.id,
+        fullName: 'Bob Jones',
+        email: 'bob@example.com',
+      },
+    });
+    expect(all.body.results[1]).toMatchObject({
+      id: aliceQuote.id,
+      owner: {
+        id: ownerId,
+        fullName: 'Alice Smith',
+        email: 'alice@example.com',
+      },
+    });
+    expect(all.body.results[1]).not.toHaveProperty('passwordHash');
+
+    const byName = await request(server)
+      .get('/api/v1/quotes/admin')
+      .query({ search: ' BOB ' })
+      .set('Authorization', bearer(admin.token))
+      .expect(200);
+    expect(
+      byName.body.results.map((quote: { id: string }) => quote.id),
+    ).toEqual([bobQuote.id]);
+
+    const byEmail = await request(server)
+      .get('/api/v1/quotes/admin')
+      .query({ search: 'ALICE@EXAMPLE.COM' })
+      .set('Authorization', bearer(admin.token))
+      .expect(200);
+    expect(
+      byEmail.body.results.map((quote: { id: string }) => quote.id),
+    ).toEqual([aliceQuote.id]);
+
+    const byPartial = await request(server)
+      .get('/api/v1/quotes/admin')
+      .query({ search: 'jones' })
+      .set('Authorization', bearer(admin.token))
+      .expect(200);
+    expect(
+      byPartial.body.results.map((quote: { id: string }) => quote.id),
+    ).toEqual([bobQuote.id]);
+
+    await request(server)
+      .get('/api/v1/quotes/admin')
+      .query({ search: 'nobody' })
+      .set('Authorization', bearer(admin.token))
+      .expect(200)
+      .expect({ results: [] });
+
+    await request(server)
+      .get('/api/v1/quotes/admin')
+      .query({ search: '%' })
+      .set('Authorization', bearer(admin.token))
+      .expect(200)
+      .expect({ results: [] });
+
+    await request(server)
+      .get('/api/v1/quotes/admin')
+      .query({ search: '' })
+      .set('Authorization', bearer(admin.token))
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.results).toHaveLength(2);
+      });
+
+    await request(server)
+      .get('/api/v1/quotes/admin?search=a&search=b')
+      .set('Authorization', bearer(admin.token))
+      .expect(400);
+  });
+
+  it('blocks admin quote listing while a password change is required', async () => {
+    const admin = await createAdmin(app, { mustChangePassword: true });
+
+    await request(app.getHttpServer())
+      .get('/api/v1/quotes/admin')
+      .set('Authorization', bearer(admin.token))
+      .expect(403)
+      .expect((res) => {
+        expect(res.body).toMatchObject({ message: 'Password change required' });
+      });
+  });
+
   it('blocks quote requests while a password change is required', async () => {
     const user = await createUser(app, {
       email: 'bob@example.com',
