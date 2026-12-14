@@ -46,12 +46,11 @@ class InMemoryQuoteRepository extends QuoteRepository {
   async findAllWithOwner(
     options: AdminQuoteListOptions,
   ): Promise<AdminQuote[]> {
-    const search = options.search?.trim().toLowerCase();
+    const search = options.search.trim().toLowerCase();
     return this.quotes
       .map((quote) => ({ ...quote, owner: OWNERS.get(quote.ownerId)! }))
       .filter(
         (quote) =>
-          !search ||
           quote.owner.fullName.toLowerCase().includes(search) ||
           quote.owner.email.toLowerCase().includes(search),
       )
@@ -204,7 +203,7 @@ describe('QuotesServiceImpl', () => {
     );
 
     const service = createService(repository);
-    const listed = await service.listAll();
+    const listed = await service.listAll('EXAMPLE.COM');
 
     expect(listed.map((item) => item.id)).toEqual([otherQuote.id, quote.id]);
     expect(listed[0].owner).toEqual({
@@ -232,7 +231,6 @@ describe('QuotesServiceImpl', () => {
       service.listAll('bob@example').then((listed) => listed.map((q) => q.id)),
     ).resolves.toEqual([bobQuote.id]);
     await expect(service.listAll('nobody')).resolves.toEqual([]);
-    await expect(service.listAll('')).resolves.toHaveLength(2);
   });
 
   it('returns only the latest 50 quotes', async () => {

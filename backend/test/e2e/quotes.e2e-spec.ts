@@ -331,6 +331,7 @@ describe('Quotes API (e2e)', () => {
 
     const all = await request(server)
       .get('/api/v1/quotes/admin')
+      .query({ search: 'EXAMPLE.COM' })
       .set('Authorization', bearer(admin.token))
       .expect(200);
 
@@ -400,12 +401,20 @@ describe('Quotes API (e2e)', () => {
 
     await request(server)
       .get('/api/v1/quotes/admin')
-      .query({ search: '' })
       .set('Authorization', bearer(admin.token))
-      .expect(200)
-      .expect((res) => {
-        expect(res.body.results).toHaveLength(2);
-      });
+      .expect(400);
+
+    await request(server)
+      .get('/api/v1/quotes/admin')
+      .query({ search: '   ' })
+      .set('Authorization', bearer(admin.token))
+      .expect(400);
+
+    await request(server)
+      .get('/api/v1/quotes/admin')
+      .query({ search: 'a'.repeat(255) })
+      .set('Authorization', bearer(admin.token))
+      .expect(400);
 
     await request(server)
       .get('/api/v1/quotes/admin?search=a&search=b')

@@ -136,7 +136,10 @@ describe('TypeOrmQuoteRepository', () => {
     await repository.save(aliceQuote);
     await repository.save(bobQuote);
 
-    const all = await repository.findAllWithOwner({ limit: 50 });
+    const all = await repository.findAllWithOwner({
+      search: 'example.com',
+      limit: 50,
+    });
     expect(all).toEqual([
       {
         ...bobQuote,
@@ -173,7 +176,7 @@ describe('TypeOrmQuoteRepository', () => {
       repository.findAllWithOwner({ search: '_', limit: 50 }),
     ).resolves.toEqual([]);
     await expect(
-      repository.findAllWithOwner({ limit: 1 }),
+      repository.findAllWithOwner({ search: 'example.com', limit: 1 }),
     ).resolves.toHaveLength(1);
   });
 

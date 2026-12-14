@@ -53,7 +53,7 @@ export class QuotesServiceImpl implements QuotesService {
     return this.quotes.findAllByOwner(ownerId, QUOTE_LIST_LIMIT);
   }
 
-  async listAll(search?: string): Promise<AdminQuote[]> {
+  async listAll(search: string): Promise<AdminQuote[]> {
     return this.quotes.findAllWithOwner({
       search,
       limit: QUOTE_LIST_LIMIT,

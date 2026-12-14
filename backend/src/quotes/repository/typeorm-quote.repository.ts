@@ -39,14 +39,11 @@ export class TypeOrmQuoteRepository implements QuoteRepository {
       .orderBy('quote.createdAt', 'DESC')
       .take(options.limit);
 
-    const search = options.search?.trim();
-    if (search) {
-      const pattern = `%${escapeLikePattern(search)}%`;
-      query.where(
-        "(owner.fullName ILIKE :pattern ESCAPE '\\' OR owner.email ILIKE :pattern ESCAPE '\\')",
-        { pattern },
-      );
-    }
+    const pattern = `%${escapeLikePattern(options.search.trim())}%`;
+    query.where(
+      "(owner.fullName ILIKE :pattern ESCAPE '\\' OR owner.email ILIKE :pattern ESCAPE '\\')",
+      { pattern },
+    );
 
     const rows = await query.getMany();
     return Promise.all(

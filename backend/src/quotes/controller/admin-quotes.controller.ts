@@ -28,7 +28,7 @@ export class AdminQuotesController {
 
   @Get()
   @ApiOperation({
-    summary: `List the latest ${QUOTE_LIST_LIMIT} quotes across all users, optionally filtered by owner name or email`,
+    summary: `List the latest ${QUOTE_LIST_LIMIT} quotes across all users, filtered by owner name or email`,
   })
   @ApiOkResponse({ type: AdminQuoteListResponse })
   @ApiBadRequestResponse({ description: 'Invalid query parameters' })

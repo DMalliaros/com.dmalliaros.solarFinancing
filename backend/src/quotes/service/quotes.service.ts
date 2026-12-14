@@ -7,5 +7,5 @@ export abstract class QuotesService {
 
   abstract list(ownerId: string): Promise<Quote[]>;
 
-  abstract listAll(search?: string): Promise<AdminQuote[]>;
+  abstract listAll(search: string): Promise<AdminQuote[]>;
 }

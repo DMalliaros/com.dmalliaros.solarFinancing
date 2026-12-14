@@ -1,21 +1,21 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 import { Transform, type TransformFnParams } from 'class-transformer';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 function trimString({ value }: TransformFnParams): unknown {
   return typeof value === 'string' ? value.trim() : value;
 }
 
 export class AdminQuoteListQuery {
-  @ApiPropertyOptional({
+  @ApiProperty({
     description:
-      "Case-insensitive search matched against the quote owner's full name or email",
+      "Required case-insensitive search matched against the quote owner's full name or email",
     example: 'alice',
     maxLength: 254,
   })
-  @IsOptional()
   @Transform(trimString)
   @IsString()
+  @IsNotEmpty({ message: 'search must not be empty' })
   @MaxLength(254)
-  search?: string;
+  search!: string;
 }

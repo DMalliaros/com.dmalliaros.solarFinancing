@@ -249,7 +249,7 @@ Stop it with `yarn db:down` (keeps data) or recreate it with `yarn db:reset`, wh
 | `POST` | `/api/v1/quotes` | Authenticated | Creates and stores a financing quote for the caller; body `{ address, monthlyConsumptionKwh, systemSizeKw, downPayment? }`; returns the quote (EUR) with its `id` and 5/10/15-year offers; `201` |
 | `GET` | `/api/v1/quotes` | Authenticated | Returns the caller's quotes, newest-first |
 | `GET` | `/api/v1/quotes/:id` | Authenticated | Returns one of the caller's stored quotes; `404` if missing or owned by another user |
-| `GET` | `/api/v1/quotes/admin` | Admin | Returns the latest 50 quotes across all users, newest-first, each with owner `{ id, fullName, email }`; optional `search` query filters by owner name or email (case-insensitive substring) |
+| `GET` | `/api/v1/quotes/admin` | Admin | Returns the latest 50 quotes across all users, newest-first, each with owner `{ id, fullName, email }`; required `search` query filters by owner name or email (case-insensitive substring; `400` if missing/empty) |
 | `GET` | `/api/v1/health` | Public | Returns `{ "status": "ok" }` |
 
 Example flow:

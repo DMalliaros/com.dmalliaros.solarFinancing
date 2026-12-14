@@ -33,7 +33,7 @@ export interface AdminQuote extends Quote {
 }
 
 export interface AdminQuoteListOptions {
-  search?: string;
+  search: string;
   limit: number;
 }
 
