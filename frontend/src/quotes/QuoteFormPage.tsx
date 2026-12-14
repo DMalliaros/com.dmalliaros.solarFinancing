@@ -247,11 +247,10 @@ export function QuoteFormPage({ user }: { user: User }) {
                   Full name
                 </label>
                 <input
-                  aria-readonly="true"
                   autoComplete="name"
                   className="form-control"
+                  disabled
                   id="quote-full-name"
-                  readOnly
                   type="text"
                   value={user.fullName}
                 />
@@ -261,11 +260,10 @@ export function QuoteFormPage({ user }: { user: User }) {
                   Email
                 </label>
                 <input
-                  aria-readonly="true"
                   autoComplete="email"
                   className="form-control"
+                  disabled
                   id="quote-email"
-                  readOnly
                   type="email"
                   value={user.email}
                 />
