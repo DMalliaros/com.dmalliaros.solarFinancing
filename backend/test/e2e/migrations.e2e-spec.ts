@@ -22,14 +22,13 @@ describe('TypeORM migrations', () => {
     await container.stop();
   });
 
-  it('records both migrations', async () => {
+  it('records the migration', async () => {
     const applied = await dataSource.query<{ name: string }[]>(
       'SELECT name FROM migrations ORDER BY id',
     );
 
     expect(applied.map((row) => row.name)).toEqual([
-      'Init1797094231654',
-      'AddUsersAndNoteOwners1797244201560',
+      'AddUsers1797244201560',
     ]);
   });
 
