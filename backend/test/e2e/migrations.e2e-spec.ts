@@ -22,21 +22,13 @@ describe('TypeORM migrations', () => {
     await container.stop();
   });
 
-  it('removes the notes table and records all migrations', async () => {
-    const notesTables = await dataSource.query<{ table_name: string }[]>(
-      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'notes'",
-    );
-
-    expect(notesTables).toEqual([]);
-
+  it('records the migration', async () => {
     const applied = await dataSource.query<{ name: string }[]>(
       'SELECT name FROM migrations ORDER BY id',
     );
 
     expect(applied.map((row) => row.name)).toEqual([
-      'Init1797094231654',
-      'AddUsersAndNoteOwners1797244201560',
-      'DropNotes1797266452385',
+      'AddUsers1797244201560',
       'CreateQuotes1797266452386',
     ]);
   });

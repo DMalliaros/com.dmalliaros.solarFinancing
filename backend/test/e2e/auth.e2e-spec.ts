@@ -39,7 +39,7 @@ describe('Auth API (e2e)', () => {
   beforeEach(async () => {
     testApp = await createTestApp({ databaseUrl });
     app = testApp.app;
-    await app.get(DataSource).query('TRUNCATE quotes, users');
+    await app.get(DataSource).query('TRUNCATE users CASCADE');
   });
 
   afterEach(async () => {
@@ -105,10 +105,10 @@ describe('Auth API (e2e)', () => {
       .expect(400);
   });
 
-  it('keeps health and login public while protecting quotes', async () => {
+  it('keeps health and login public while protecting non-public routes', async () => {
     await request(app.getHttpServer()).get('/api/v1/health').expect(200);
     const response = await request(app.getHttpServer())
-      .get('/api/v1/quotes')
+      .get('/api/v1/test-support')
       .expect(401);
 
     expect(response.headers['www-authenticate']).toBe('Bearer');
@@ -119,11 +119,11 @@ describe('Auth API (e2e)', () => {
     const server = app.getHttpServer();
 
     await request(server)
-      .get('/api/v1/quotes')
+      .get('/api/v1/test-support')
       .set('Authorization', 'Token abc')
       .expect(401);
     await request(server)
-      .get('/api/v1/quotes')
+      .get('/api/v1/test-support')
       .set('Authorization', 'Bearer not-a-jwt')
       .expect(401);
   });
@@ -154,7 +154,7 @@ describe('Auth API (e2e)', () => {
 
     for (const token of [expired, wrongIssuer, wrongSecret]) {
       await request(app.getHttpServer())
-        .get('/api/v1/quotes')
+        .get('/api/v1/test-support')
         .set('Authorization', `Bearer ${token}`)
         .expect(401)
         .expect('WWW-Authenticate', 'Bearer');
@@ -214,7 +214,7 @@ describe('Auth API (e2e)', () => {
       .expect(200);
 
     const blocked = await request(app.getHttpServer())
-      .get('/api/v1/quotes')
+      .get('/api/v1/test-support')
       .set('Authorization', `Bearer ${token}`)
       .expect(403);
 
@@ -235,7 +235,7 @@ describe('Auth API (e2e)', () => {
       'AnotherCorrectHorseBattery',
     );
     await request(app.getHttpServer())
-      .get('/api/v1/quotes')
+      .get('/api/v1/test-support')
       .set('Authorization', `Bearer ${freshToken}`)
       .expect(200);
   });

@@ -5,7 +5,7 @@ import { createTestConfiguration } from '../../support/configuration.js';
 describe('createPinoHttpOptions', () => {
   it('redacts authorization, cookies, and password fields', () => {
     const options = createPinoHttpOptions(
-      createTestConfiguration('postgres://solar_financing:solar_financing@localhost:5432/solar_financing'),
+      createTestConfiguration('postgres://user:pass@localhost:5432/db'),
     );
     const redact = options.redact as { paths: string[] };
 

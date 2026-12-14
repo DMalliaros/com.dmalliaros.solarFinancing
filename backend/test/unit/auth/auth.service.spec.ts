@@ -34,7 +34,7 @@ const USER: AuthenticatedUser = {
 
 function setup() {
   const config = createTestConfiguration(
-    'postgres://solar_financing:solar_financing@localhost:5432/solar_financing',
+    'postgres://user:pass@localhost:5432/db',
   );
   const jwt = new JwtService({
     secret: config.auth.jwt.secret,

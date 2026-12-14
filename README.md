@@ -113,13 +113,13 @@ Per-app commands work too, for example `yarn --cwd backend start:dev` and `yarn 
 Each feature is a self-contained slice:
 
 ```text
-quotes/
-├── domain/          # pure interfaces, pricing rules, and factories
+users/
+├── domain/          # pure interfaces and factories
 ├── repository/      # repository contract + Postgres adapter
 ├── service/         # service contract + implementation
 ├── controller/      # HTTP boundary
 ├── contracts/       # request/response classes (validation + Swagger)
-└── quotes.module.ts # wiring
+└── users.module.ts  # wiring
 ```
 
 Rules:
@@ -175,7 +175,7 @@ Every request carries exactly one correlation ID:
 
 ### Copying a module
 
-1. Copy `backend/src/quotes/` to `backend/src/<feature>/`.
+1. Copy `backend/src/users/` to `backend/src/<feature>/`.
 2. Rename files, interfaces, classes, controller route, contracts, and the table name.
 3. Add a TypeORM entity, register it in `backend/src/database/data-source.ts`, add `TypeOrmModule.forFeature([<Entity>])` to the feature module, and update the provider aliases.
 4. Generate a migration with `yarn db:migrate:dev src/database/migrations/<Feature>` and add the generated class to `backend/src/database/migrations/index.ts`.
@@ -268,12 +268,7 @@ TOKEN=$(curl -s -X POST http://localhost:4000/api/v1/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"username":"admin","password":"<password>"}' | jq -r .accessToken)
 
-curl -s -X POST http://localhost:4000/api/v1/quotes \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"address":"12 Solar Street, Athens","monthlyConsumptionKwh":500,"systemSizeKw":5,"downPayment":1000}'
-
-curl -s http://localhost:4000/api/v1/quotes \
+curl -s http://localhost:4000/api/v1/users/me \
   -H "Authorization: Bearer $TOKEN"
 ```
 
