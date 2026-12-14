@@ -310,4 +310,5 @@ yarn --cwd frontend build
 The agreed specifications and phased implementation records live in [`specs/`](specs/):
 
 - [`specs/quotes.md`](specs/quotes.md) — pricing model, data model, API contract, and notes removal.
+- [`specs/admin-quotes.md`](specs/admin-quotes.md) — admin cross-user quote listing, owner filter, and auth role field.
 
