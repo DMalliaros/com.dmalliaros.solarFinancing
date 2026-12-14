@@ -2,6 +2,7 @@ import type {
   ChangePasswordInput,
   LoginInput,
   LoginResponse,
+  RegisterInput,
   User,
 } from './types/api';
 
@@ -105,6 +106,13 @@ async function request<T>(
 
 export function login(input: LoginInput): Promise<LoginResponse> {
   return request<LoginResponse>('/v1/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function register(input: RegisterInput): Promise<LoginResponse> {
+  return request<LoginResponse>('/v1/users', {
     method: 'POST',
     body: JSON.stringify(input),
   });
