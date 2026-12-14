@@ -1,128 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
-  ApiError,
   changePassword,
   getAccessToken,
   getCurrentUser,
-  login,
   setAccessToken,
 } from './api';
+import { AuthScreen } from './auth/AuthScreen';
+import { ErrorAlert } from './auth/ErrorAlert';
+import { toErrorState, type ErrorState } from './auth/errors';
 import type { User } from './types/api';
-
-interface ErrorState {
-  message: string;
-  correlationId?: string;
-}
-
-function toErrorState(error: unknown, fallback: string): ErrorState {
-  if (error instanceof ApiError) {
-    return { message: error.message, correlationId: error.correlationId };
-  }
-
-  return { message: error instanceof Error ? error.message : fallback };
-}
-
-function ErrorAlert({ error }: { error: ErrorState }) {
-  return (
-    <div className="alert alert-danger">
-      {error.message}
-      {error.correlationId && (
-        <div className="small mt-1">
-          Reference: <code>{error.correlationId}</code>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function LoginForm({
-  notice,
-  onLoggedIn,
-}: {
-  notice?: string | null;
-  onLoggedIn: (user: User) => void;
-}) {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<ErrorState | null>(null);
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!username.trim() || !password) {
-      return;
-    }
-
-    setSubmitting(true);
-    setError(null);
-
-    try {
-      const result = await login({
-        username: username.trim(),
-        password,
-      });
-      setAccessToken(result.accessToken);
-      setPassword('');
-      onLoggedIn(result.user);
-    } catch (loginError: unknown) {
-      setError(toErrorState(loginError, 'Failed to log in'));
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <main className="container py-5" style={{ maxWidth: '420px' }}>
-      <h1 className="h3 mb-4">Log in</h1>
-
-      {notice && <div className="alert alert-success">{notice}</div>}
-      {error && <ErrorAlert error={error} />}
-
-      <div className="card shadow-sm">
-        <div className="card-body">
-          <form onSubmit={handleSubmit}>
-            <div className="mb-3">
-              <label className="form-label" htmlFor="username">
-                Username
-              </label>
-              <input
-                autoComplete="username"
-                autoFocus
-                className="form-control"
-                disabled={submitting}
-                id="username"
-                maxLength={50}
-                onChange={(event) => setUsername(event.target.value)}
-                value={username}
-              />
-            </div>
-            <div className="mb-3">
-              <label className="form-label" htmlFor="password">
-                Password
-              </label>
-              <input
-                autoComplete="current-password"
-                className="form-control"
-                disabled={submitting}
-                id="password"
-                onChange={(event) => setPassword(event.target.value)}
-                type="password"
-                value={password}
-              />
-            </div>
-            <button
-              className="btn btn-primary w-100"
-              disabled={submitting || !username.trim() || !password}
-              type="submit"
-            >
-              {submitting ? 'Logging in...' : 'Log in'}
-            </button>
-          </form>
-        </div>
-      </div>
-    </main>
-  );
-}
 
 function ChangePasswordForm({
   user,
@@ -167,7 +53,7 @@ function ChangePasswordForm({
     <main className="container py-5" style={{ maxWidth: '420px' }}>
       <h1 className="h3 mb-4">Change password</h1>
       <p className="text-muted">
-        {user.username}, you must change your password before continuing.
+        {user.fullName}, you must change your password before continuing.
       </p>
 
       {error && <ErrorAlert error={error} />}
@@ -249,19 +135,15 @@ function ChangePasswordForm({
   );
 }
 
-function HomePage({
-  user,
-  onLogout,
-}: {
-  user: User;
-  onLogout: () => void;
-}) {
+function HomePage({ user, onLogout }: { user: User; onLogout: () => void }) {
   return (
     <main className="container py-5" style={{ maxWidth: '720px' }}>
       <div className="d-flex justify-content-between align-items-center mb-4">
         <h1 className="h3 mb-0">Home</h1>
         <div className="d-flex align-items-center gap-3">
-          <span className="text-muted small">{user.username}</span>
+          <span className="text-muted small">
+            {user.fullName} ({user.email})
+          </span>
           <button
             className="btn btn-outline-secondary btn-sm"
             onClick={onLogout}
@@ -272,7 +154,7 @@ function HomePage({
         </div>
       </div>
 
-      <p className="text-muted">Welcome, {user.username}.</p>
+      <p className="text-muted">Welcome, {user.fullName}.</p>
     </main>
   );
 }
@@ -336,7 +218,7 @@ function App() {
   }
 
   if (!user) {
-    return <LoginForm notice={notice} onLoggedIn={handleLoggedIn} />;
+    return <AuthScreen notice={notice} onLoggedIn={handleLoggedIn} />;
   }
 
   if (user.mustChangePassword) {

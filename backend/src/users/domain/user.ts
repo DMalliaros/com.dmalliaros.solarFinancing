@@ -3,7 +3,7 @@ import type { Role } from './role.js';
 
 export interface User {
   id: string;
-  username: string;
+  fullName: string;
   email: string;
   passwordHash: string;
   role: Role;
@@ -14,15 +14,15 @@ export interface User {
 }
 
 export interface CreateUserInput {
-  username: string;
+  fullName: string;
   email: string;
   passwordHash: string;
   role: Role;
   mustChangePassword?: boolean;
 }
 
-export function normalizeUsername(username: string): string {
-  return username.trim().toLowerCase();
+export function normalizeFullName(fullName: string): string {
+  return fullName.trim();
 }
 
 export function normalizeEmail(email: string): string {
@@ -34,7 +34,7 @@ export function createUser(input: CreateUserInput): User {
 
   return {
     id: randomUUID(),
-    username: normalizeUsername(input.username),
+    fullName: normalizeFullName(input.fullName),
     email: normalizeEmail(input.email),
     passwordHash: input.passwordHash,
     role: input.role,

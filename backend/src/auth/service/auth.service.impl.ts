@@ -24,7 +24,8 @@ export class AuthServiceImpl implements AuthService {
 
     const accessToken = await this.jwt.signAsync({
       sub: user.id,
-      username: user.username,
+      email: user.email,
+      fullName: user.fullName,
       role: user.role,
       pwdChangeRequired: user.mustChangePassword,
     });

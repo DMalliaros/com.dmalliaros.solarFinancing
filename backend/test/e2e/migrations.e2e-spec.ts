@@ -22,7 +22,7 @@ describe('TypeORM migrations', () => {
     await container.stop();
   });
 
-  it('records the migration', async () => {
+  it('records the migrations in order', async () => {
     const applied = await dataSource.query<{ name: string }[]>(
       'SELECT name FROM migrations ORDER BY id',
     );
@@ -30,6 +30,7 @@ describe('TypeORM migrations', () => {
     expect(applied.map((row) => row.name)).toEqual([
       'AddUsers1797244201560',
       'CreateQuotes1797266452386',
+      'ReplaceUsernameWithFullName1797273598308',
     ]);
   });
 
@@ -40,7 +41,7 @@ describe('TypeORM migrations', () => {
 
     expect(columns.map((row) => row.column_name)).toEqual([
       'id',
-      'username',
+      'full_name',
       'email',
       'password_hash',
       'role',
@@ -57,7 +58,7 @@ describe('TypeORM migrations', () => {
 
     await expect(
       dataSource.query(
-        `INSERT INTO users ("id", "username", "email", "password_hash", "role") VALUES ($1, 'bad', 'bad@example.com', 'hash', 'superadmin')`,
+        `INSERT INTO users ("id", "full_name", "email", "password_hash", "role") VALUES ($1, 'bad', 'bad@example.com', 'hash', 'superadmin')`,
         ['00000000-0000-4000-8000-000000000001'],
       ),
     ).rejects.toMatchObject({ code: '23514' });
@@ -91,14 +92,9 @@ describe('TypeORM migrations', () => {
     expect(checks).toHaveLength(1);
 
     const indexes = await dataSource.query<{ indexname: string }[]>(
-      "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname IN ('UX_users_username_active', 'UX_users_email_active', 'IX_quotes_owner_id') ORDER BY indexname",
+      "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'IX_quotes_owner_id'",
     );
-
-    expect(indexes.map((row) => row.indexname)).toEqual([
-      'IX_quotes_owner_id',
-      'UX_users_email_active',
-      'UX_users_username_active',
-    ]);
+    expect(indexes.map((row) => row.indexname)).toEqual(['IX_quotes_owner_id']);
 
     const foreignKeys = await dataSource.query<
       { conname: string; confdeltype: string }[]
@@ -111,12 +107,32 @@ describe('TypeORM migrations', () => {
     ]);
   });
 
+  it('keeps only the active-email unique index after replacing username', async () => {
+    const indexes = await dataSource.query<{ indexname: string }[]>(
+      "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname IN ('UX_users_username_active', 'UX_users_email_active') ORDER BY indexname",
+    );
+
+    expect(indexes.map((row) => row.indexname)).toEqual([
+      'UX_users_email_active',
+    ]);
+
+    const columns = await dataSource.query<
+      { data_type: string; character_maximum_length: number }[]
+    >(
+      "SELECT data_type, character_maximum_length FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'full_name'",
+    );
+
+    expect(columns).toEqual([
+      { data_type: 'character varying', character_maximum_length: 100 },
+    ]);
+  });
+
   it('enforces the quotes owner foreign key, risk band, and cascade delete', async () => {
     const ownerId = '00000000-0000-4000-8000-000000000002';
     const quoteId = '00000000-0000-4000-8000-000000000003';
 
     await dataSource.query(
-      `INSERT INTO users ("id", "username", "email", "password_hash") VALUES ($1, 'owner', 'owner@example.com', 'hash')`,
+      `INSERT INTO users ("id", "full_name", "email", "password_hash") VALUES ($1, 'Owner', 'owner@example.com', 'hash')`,
       [ownerId],
     );
 
@@ -152,5 +168,23 @@ describe('TypeORM migrations', () => {
       [quoteId],
     );
     expect(rows).toEqual([{ count: 0 }]);
+  });
+
+  it('allows users with the same full name but enforces unique active emails', async () => {
+    await dataSource.query(
+      `INSERT INTO users ("id", "full_name", "email", "password_hash") VALUES ($1, 'Alice Smith', 'first@example.com', 'hash')`,
+      ['00000000-0000-4000-8000-000000000010'],
+    );
+    await dataSource.query(
+      `INSERT INTO users ("id", "full_name", "email", "password_hash") VALUES ($1, 'Alice Smith', 'second@example.com', 'hash')`,
+      ['00000000-0000-4000-8000-000000000011'],
+    );
+
+    await expect(
+      dataSource.query(
+        `INSERT INTO users ("id", "full_name", "email", "password_hash") VALUES ($1, 'Other', 'FIRST@example.com', 'hash')`,
+        ['00000000-0000-4000-8000-000000000012'],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
   });
 });

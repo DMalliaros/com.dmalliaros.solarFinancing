@@ -42,7 +42,7 @@ describe('Quotes API (e2e)', () => {
     app = testApp.app;
     await app.get(DataSource).query('TRUNCATE quotes, users');
     const user = await seedUser(app);
-    token = await loginAs(app, user.username, user.password);
+    token = await loginAs(app, user.email, user.password);
   });
 
   afterEach(async () => {
@@ -285,8 +285,8 @@ describe('Quotes API (e2e)', () => {
       })
       .expect(201);
 
-    const bob = await seedUser(app, { username: 'bob' });
-    const bobToken = await loginAs(app, bob.username, bob.password);
+    const bob = await seedUser(app, { email: 'bob@example.com' });
+    const bobToken = await loginAs(app, bob.email, bob.password);
 
     await request(server)
       .get(`/api/v1/quotes/${aliceQuote.body.id}`)
@@ -300,10 +300,10 @@ describe('Quotes API (e2e)', () => {
       .expect([]);
 
     const admin = await seedUser(app, {
-      username: 'admin',
+      email: 'admin@example.com',
       role: Role.Admin,
     });
-    const adminToken = await loginAs(app, admin.username, admin.password);
+    const adminToken = await loginAs(app, admin.email, admin.password);
 
     await request(server)
       .get(`/api/v1/quotes/${aliceQuote.body.id}`)
@@ -313,10 +313,10 @@ describe('Quotes API (e2e)', () => {
 
   it('blocks quote requests while a password change is required', async () => {
     const user = await seedUser(app, {
-      username: 'bob',
+      email: 'bob@example.com',
       mustChangePassword: true,
     });
-    const tempToken = await loginAs(app, user.username, user.password);
+    const tempToken = await loginAs(app, user.email, user.password);
 
     await request(app.getHttpServer())
       .get('/api/v1/quotes')

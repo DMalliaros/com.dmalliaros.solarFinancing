@@ -4,10 +4,7 @@ import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDataSourceOptions } from '../../src/database/data-source.js';
 import { Role } from '../../src/users/domain/role.js';
-import {
-  DuplicateEmailError,
-  DuplicateUsernameError,
-} from '../../src/users/domain/user-errors.js';
+import { DuplicateEmailError } from '../../src/users/domain/user-errors.js';
 import {
   createUser,
   type CreateUserInput,
@@ -45,7 +42,7 @@ describe('TypeOrmUserRepository', () => {
 
   function buildUser(overrides: Partial<CreateUserInput> = {}): User {
     return createUser({
-      username: 'alice',
+      fullName: 'Alice Smith',
       email: 'alice@example.com',
       passwordHash: '$2b$12$hash',
       role: Role.User,
@@ -55,24 +52,21 @@ describe('TypeOrmUserRepository', () => {
 
   it('persists and reads an active user', async () => {
     const user = buildUser({
-      username: ' Alice ',
+      fullName: ' Alice Smith ',
       email: ' Alice@Example.COM ',
     });
 
     await repository.save(user);
 
     await expect(repository.findActiveById(user.id)).resolves.toEqual(user);
-    await expect(repository.findActiveByUsername(' ALICE ')).resolves.toEqual(
-      user,
-    );
     await expect(
       repository.findActiveByEmail(' ALICE@EXAMPLE.COM '),
     ).resolves.toEqual(user);
+    expect(user.fullName).toBe('Alice Smith');
   });
 
   it('returns null for a missing active user', async () => {
     await expect(repository.findActiveById(randomUUID())).resolves.toBeNull();
-    await expect(repository.findActiveByUsername('nobody')).resolves.toBeNull();
     await expect(
       repository.findActiveByEmail('nobody@example.com'),
     ).resolves.toBeNull();
@@ -104,9 +98,6 @@ describe('TypeOrmUserRepository', () => {
     await repository.save(deleted);
 
     await expect(repository.findActiveById(user.id)).resolves.toBeNull();
-    await expect(
-      repository.findActiveByUsername(user.username),
-    ).resolves.toBeNull();
     await expect(repository.findActiveByEmail(user.email)).resolves.toBeNull();
 
     const rows = await dataSource.query<{ count: number }[]>(
@@ -119,21 +110,21 @@ describe('TypeOrmUserRepository', () => {
   it('counts only active admins', async () => {
     await repository.save(
       buildUser({
-        username: 'admin1',
+        fullName: 'Admin One',
         email: 'admin1@example.com',
         role: Role.Admin,
       }),
     );
     await repository.save(
       buildUser({
-        username: 'admin2',
+        fullName: 'Admin Two',
         email: 'admin2@example.com',
         role: Role.Admin,
         mustChangePassword: true,
       }),
     );
     const deletedAdmin = buildUser({
-      username: 'admin3',
+      fullName: 'Admin Three',
       email: 'admin3@example.com',
       role: Role.Admin,
     });
@@ -143,7 +134,7 @@ describe('TypeOrmUserRepository', () => {
     });
     await repository.save(
       buildUser({
-        username: 'user1',
+        fullName: 'User One',
         email: 'user1@example.com',
         role: Role.User,
       }),
@@ -152,31 +143,29 @@ describe('TypeOrmUserRepository', () => {
     await expect(repository.countActiveAdmins()).resolves.toBe(2);
   });
 
-  it('translates active-only uniqueness violations and allows reuse after soft delete', async () => {
+  it('translates active-only email uniqueness violations and allows reuse after soft delete', async () => {
     const first = buildUser({
-      username: 'alice',
+      fullName: 'Alice Smith',
       email: 'alice@example.com',
     });
     await repository.save(first);
 
-    const duplicateUsername = buildUser({
-      username: 'alice',
-      email: 'other@example.com',
-    });
-    await expect(repository.save(duplicateUsername)).rejects.toBeInstanceOf(
-      DuplicateUsernameError,
-    );
-
     const duplicateEmail = buildUser({
-      username: 'other',
+      fullName: 'Another Alice',
       email: 'alice@example.com',
     });
     await expect(repository.save(duplicateEmail)).rejects.toBeInstanceOf(
       DuplicateEmailError,
     );
 
+    const sameFullName = buildUser({
+      fullName: 'Alice Smith',
+      email: 'alice.smith@example.com',
+    });
+    await expect(repository.save(sameFullName)).resolves.toBeUndefined();
+
     const replacement = buildUser({
-      username: 'alice',
+      fullName: 'Alice Again',
       email: 'alice@example.com',
     });
     await repository.save({
@@ -186,7 +175,7 @@ describe('TypeOrmUserRepository', () => {
     await expect(repository.save(replacement)).resolves.toBeUndefined();
 
     await expect(
-      repository.findActiveByUsername('alice'),
+      repository.findActiveByEmail('alice@example.com'),
     ).resolves.toMatchObject({ id: replacement.id });
   });
 });

@@ -1,14 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, type TransformFnParams } from 'class-transformer';
-import {
-  IsEmail,
-  IsEnum,
-  IsString,
-  Length,
-  Matches,
-  MaxLength,
-} from 'class-validator';
-import { Role } from '../domain/role.js';
+import { IsEmail, IsString, Length, MaxLength } from 'class-validator';
 import {
   PASSWORD_MAX_BYTES,
   PASSWORD_MIN_LENGTH,
@@ -21,19 +13,15 @@ function trimString({ value }: TransformFnParams): unknown {
 
 export class CreateUserRequest {
   @ApiProperty({
-    description: 'Unique active username (case-insensitive)',
-    example: 'alice',
-    minLength: 3,
-    maxLength: 50,
+    description: 'Display name of the user',
+    example: 'Alice Smith',
+    minLength: 1,
+    maxLength: 100,
   })
   @Transform(trimString)
   @IsString()
-  @Length(3, 50)
-  @Matches(/^[a-zA-Z0-9._-]+$/, {
-    message:
-      'username must contain only letters, numbers, dots, underscores, or hyphens',
-  })
-  username!: string;
+  @Length(1, 100)
+  fullName!: string;
 
   @ApiProperty({
     description: 'Unique active email address (case-insensitive)',
@@ -53,12 +41,4 @@ export class CreateUserRequest {
   })
   @IsPassword()
   password!: string;
-
-  @ApiProperty({
-    description: 'Role assigned to the user',
-    enum: Role,
-    example: Role.User,
-  })
-  @IsEnum(Role)
-  role!: Role;
 }

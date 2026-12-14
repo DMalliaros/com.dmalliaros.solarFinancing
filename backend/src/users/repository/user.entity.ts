@@ -8,8 +8,8 @@ export class UserEntity {
   @PrimaryColumn({ type: 'uuid' })
   id: string;
 
-  @Column({ type: 'varchar', length: 50 })
-  username: string;
+  @Column({ name: 'full_name', type: 'varchar', length: 100 })
+  fullName: string;
 
   @Column({ type: 'varchar', length: 254 })
   email: string;

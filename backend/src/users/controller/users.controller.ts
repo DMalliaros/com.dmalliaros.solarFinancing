@@ -15,7 +15,6 @@ import {
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
-  ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
@@ -30,7 +29,6 @@ import { Roles } from '../../auth/decorators/roles.decorator.js';
 import type { AuthPrincipal } from '../../auth/domain/authenticated-user.js';
 import { RoutingURL } from '../../shared/routing-url.js';
 import { ChangePasswordRequest } from '../contracts/change-password.request.js';
-import { CreateUserRequest } from '../contracts/create-user.request.js';
 import { ResetPasswordResponse } from '../contracts/reset-password.response.js';
 import { UserResponse } from '../contracts/user.response.js';
 import { Role } from '../domain/role.js';
@@ -73,24 +71,6 @@ export class UsersController {
       request.currentPassword,
       request.newPassword,
     );
-  }
-
-  @Post()
-  @Roles(Role.Admin)
-  @ApiOperation({ summary: 'Create a user' })
-  @ApiCreatedResponse({ type: UserResponse })
-  @ApiBadRequestResponse({ description: 'Invalid request body' })
-  @ApiUnauthorizedResponse({ description: 'Missing or invalid access token' })
-  @ApiForbiddenResponse({ description: 'Admin role required' })
-  @ApiConflictResponse({ description: 'Username or email already exists' })
-  async create(@Body() request: CreateUserRequest): Promise<UserResponse> {
-    const user = await this.users.create({
-      username: request.username,
-      email: request.email,
-      password: request.password,
-      role: request.role,
-    });
-    return UserResponse.from(user);
   }
 
   @Delete(':id')

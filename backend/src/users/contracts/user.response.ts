@@ -5,7 +5,7 @@ import type { User } from '../domain/user.js';
 export type UserResponseSource = Pick<
   User,
   | 'id'
-  | 'username'
+  | 'fullName'
   | 'email'
   | 'role'
   | 'mustChangePassword'
@@ -17,8 +17,8 @@ export class UserResponse {
   @ApiProperty({ example: '3f0f4c2a-7b1d-4f3e-9a8b-1c2d3e4f5a6b' })
   id!: string;
 
-  @ApiProperty({ example: 'alice' })
-  username!: string;
+  @ApiProperty({ example: 'Alice Smith' })
+  fullName!: string;
 
   @ApiProperty({ example: 'alice@example.com' })
   email!: string;
@@ -38,7 +38,7 @@ export class UserResponse {
   static from(user: UserResponseSource): UserResponse {
     const response = new UserResponse();
     response.id = user.id;
-    response.username = user.username;
+    response.fullName = user.fullName;
     response.email = user.email;
     response.role = user.role;
     response.mustChangePassword = user.mustChangePassword;

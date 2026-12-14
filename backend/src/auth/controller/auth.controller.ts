@@ -31,13 +31,13 @@ export class AuthController {
   @Public()
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ summary: 'Log in with username and password' })
+  @ApiOperation({ summary: 'Log in with email and password' })
   @ApiOkResponse({ type: LoginResponse })
   @ApiBadRequestResponse({ description: 'Invalid request body' })
   @ApiUnauthorizedResponse({ description: 'Invalid credentials' })
   async login(@Body() request: LoginRequest): Promise<LoginResponse> {
     const result = await this.auth.login({
-      username: request.username,
+      email: request.email,
       password: request.password,
     });
     return LoginResponse.from(result);
