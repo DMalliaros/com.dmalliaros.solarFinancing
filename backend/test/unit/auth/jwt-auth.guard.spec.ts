@@ -20,7 +20,8 @@ class TestController {
 
 const PRINCIPAL: AuthPrincipal = {
   userId: '3f0f4c2a-7b1d-4f3e-9a8b-1c2d3e4f5a6b',
-  username: 'alice',
+  email: 'alice@example.com',
+  fullName: 'Alice Smith',
   role: Role.User,
   mustChangePassword: false,
 };
@@ -58,9 +59,9 @@ describe('JwtAuthGuard', () => {
 
   it('sets WWW-Authenticate on 401 authentication failures', async () => {
     const error = new UnauthorizedException('Invalid or missing access token');
-    const passportProto = Object.getPrototypeOf(
-      JwtAuthGuard.prototype,
-    ) as { canActivate: (...args: unknown[]) => Promise<boolean> };
+    const passportProto = Object.getPrototypeOf(JwtAuthGuard.prototype) as {
+      canActivate: (...args: unknown[]) => Promise<boolean>;
+    };
     const spy = vi
       .spyOn(passportProto, 'canActivate')
       .mockRejectedValueOnce(error);
@@ -76,9 +77,9 @@ describe('JwtAuthGuard', () => {
 
   it('does not set WWW-Authenticate on unexpected errors', async () => {
     const error = new Error('unexpected failure');
-    const passportProto = Object.getPrototypeOf(
-      JwtAuthGuard.prototype,
-    ) as { canActivate: (...args: unknown[]) => Promise<boolean> };
+    const passportProto = Object.getPrototypeOf(JwtAuthGuard.prototype) as {
+      canActivate: (...args: unknown[]) => Promise<boolean>;
+    };
     const spy = vi
       .spyOn(passportProto, 'canActivate')
       .mockRejectedValueOnce(error);

@@ -7,15 +7,8 @@ import {
 import { describe, expect, it } from 'vitest';
 import { PasswordHasher } from '../../../src/shared/password/password-hasher.js';
 import { Role } from '../../../src/users/domain/role.js';
-import {
-  DuplicateEmailError,
-  DuplicateUsernameError,
-} from '../../../src/users/domain/user-errors.js';
-import {
-  normalizeEmail,
-  normalizeUsername,
-  type User,
-} from '../../../src/users/domain/user.js';
+import { DuplicateEmailError } from '../../../src/users/domain/user-errors.js';
+import { normalizeEmail, type User } from '../../../src/users/domain/user.js';
 import { UserRepository } from '../../../src/users/repository/user.repository.js';
 import { UsersServiceImpl } from '../../../src/users/service/users.service.impl.js';
 
@@ -24,15 +17,6 @@ class InMemoryUserRepository extends UserRepository {
 
   async findActiveById(id: string): Promise<User | null> {
     return this.users.find((u) => u.id === id && u.deletedAt === null) ?? null;
-  }
-
-  async findActiveByUsername(username: string): Promise<User | null> {
-    const normalized = normalizeUsername(username);
-    return (
-      this.users.find(
-        (u) => u.username === normalized && u.deletedAt === null,
-      ) ?? null
-    );
   }
 
   async findActiveByEmail(email: string): Promise<User | null> {
@@ -80,7 +64,7 @@ class FakePasswordHasher extends PasswordHasher {
 }
 
 const NEW_USER = {
-  username: '  Alice ',
+  fullName: '  Alice Smith ',
   email: ' Alice@Example.COM ',
   password: 'CorrectHorseBatteryStaple',
   role: Role.User,
@@ -100,7 +84,7 @@ describe('UsersServiceImpl', () => {
 
       const user = await service.create(NEW_USER);
 
-      expect(user.username).toBe('alice');
+      expect(user.fullName).toBe('Alice Smith');
       expect(user.email).toBe('alice@example.com');
       expect(user.role).toBe(Role.User);
       expect(user.mustChangePassword).toBe(false);
@@ -123,6 +107,15 @@ describe('UsersServiceImpl', () => {
       expect(user.mustChangePassword).toBe(true);
     });
 
+    it('allows different users to share the same full name', async () => {
+      const { service } = setup();
+      await service.create(NEW_USER);
+
+      await expect(
+        service.create({ ...NEW_USER, email: 'alice.smith@example.com' }),
+      ).resolves.toMatchObject({ fullName: 'Alice Smith' });
+    });
+
     it('rejects passwords that violate the policy', async () => {
       const { service } = setup();
 
@@ -134,30 +127,22 @@ describe('UsersServiceImpl', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
-    it('rejects duplicate active usernames and emails', async () => {
+    it('rejects duplicate active emails', async () => {
       const { service } = setup();
       await service.create(NEW_USER);
 
       await expect(
-        service.create({ ...NEW_USER, email: 'other@example.com' }),
-      ).rejects.toThrow('Username already exists');
-      await expect(
-        service.create({ ...NEW_USER, username: 'bob' }),
+        service.create({ ...NEW_USER, fullName: 'Another Alice' }),
       ).rejects.toThrow('Email already exists');
     });
 
     it('maps race-condition uniqueness failures to conflicts', async () => {
-      const usernameService = new UsersServiceImpl(
-        new FailingSaveUserRepository(new DuplicateUsernameError()),
-        new FakePasswordHasher(),
-      );
-      await expect(usernameService.create(NEW_USER)).rejects.toBeInstanceOf(
-        ConflictException,
-      );
-
       const emailService = new UsersServiceImpl(
         new FailingSaveUserRepository(new DuplicateEmailError()),
         new FakePasswordHasher(),
+      );
+      await expect(emailService.create(NEW_USER)).rejects.toBeInstanceOf(
+        ConflictException,
       );
       await expect(emailService.create(NEW_USER)).rejects.toThrow(
         'Email already exists',
@@ -192,13 +177,13 @@ describe('UsersServiceImpl', () => {
       const { repository, service } = setup();
       const admin = await service.create({
         ...NEW_USER,
-        username: 'admin',
+        fullName: 'Admin User',
         email: 'admin@example.com',
         role: Role.Admin,
       });
       const target = await service.create({
         ...NEW_USER,
-        username: 'bob',
+        fullName: 'Bob Jones',
         email: 'bob@example.com',
       });
 
@@ -214,7 +199,7 @@ describe('UsersServiceImpl', () => {
       const { service } = setup();
       const admin = await service.create({
         ...NEW_USER,
-        username: 'admin',
+        fullName: 'Admin User',
         email: 'admin@example.com',
         role: Role.Admin,
       });
@@ -228,7 +213,7 @@ describe('UsersServiceImpl', () => {
       const { service } = setup();
       const admin = await service.create({
         ...NEW_USER,
-        username: 'admin',
+        fullName: 'Admin User',
         email: 'admin@example.com',
         role: Role.Admin,
       });
@@ -242,7 +227,7 @@ describe('UsersServiceImpl', () => {
       const { service } = setup();
       const admin = await service.create({
         ...NEW_USER,
-        username: 'admin',
+        fullName: 'Admin User',
         email: 'admin@example.com',
         role: Role.Admin,
       });
@@ -256,13 +241,13 @@ describe('UsersServiceImpl', () => {
       const { repository, service } = setup();
       const admin1 = await service.create({
         ...NEW_USER,
-        username: 'admin1',
+        fullName: 'Admin One',
         email: 'admin1@example.com',
         role: Role.Admin,
       });
       const admin2 = await service.create({
         ...NEW_USER,
-        username: 'admin2',
+        fullName: 'Admin Two',
         email: 'admin2@example.com',
         role: Role.Admin,
       });

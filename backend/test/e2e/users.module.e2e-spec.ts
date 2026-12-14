@@ -37,13 +37,13 @@ describe('UsersModule', () => {
     try {
       const service = moduleRef.get(UsersService);
       const created = await service.create({
-        username: ' Alice ',
+        fullName: ' Alice Smith ',
         email: ' Alice@Example.com ',
         password: 'CorrectHorseBatteryStaple',
         role: Role.Admin,
       });
 
-      expect(created.username).toBe('alice');
+      expect(created.fullName).toBe('Alice Smith');
       expect(created.email).toBe('alice@example.com');
       expect(created.passwordHash).toMatch(/^\$2[aby]\$04\$/);
       expect(created.passwordHash).not.toContain('CorrectHorseBatteryStaple');

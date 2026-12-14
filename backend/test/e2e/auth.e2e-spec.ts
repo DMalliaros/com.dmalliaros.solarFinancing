@@ -52,7 +52,7 @@ describe('Auth API (e2e)', () => {
 
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
-      .send({ username: user.username, password: user.password })
+      .send({ email: user.email, password: user.password })
       .expect(200);
 
     expect(response.headers['cache-control']).toBe('no-store');
@@ -61,7 +61,7 @@ describe('Auth API (e2e)', () => {
       expiresIn: 3600,
       user: {
         id: user.id,
-        username: 'alice',
+        fullName: 'Alice Smith',
         email: 'alice@example.com',
         role: Role.User,
         mustChangePassword: false,
@@ -75,19 +75,37 @@ describe('Auth API (e2e)', () => {
       .set('Authorization', `Bearer ${response.body.accessToken}`)
       .expect(200)
       .expect((res) => {
-        expect(res.body.username).toBe('alice');
+        expect(res.body.fullName).toBe('Alice Smith');
+        expect(res.body.email).toBe('alice@example.com');
       });
+  });
+
+  it('logs in case-insensitively by email', async () => {
+    const user = await seedUser(app);
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: ' ALICE@Example.COM ', password: user.password })
+      .expect(200);
+
+    expect(response.body.user).toMatchObject({
+      id: user.id,
+      email: 'alice@example.com',
+    });
   });
 
   it('returns a generic 401 for unknown, deleted, and wrong-password logins', async () => {
     const user = await seedUser(app);
-    const deleted = await seedUser(app, { username: 'bob' });
+    const deleted = await seedUser(app, {
+      fullName: 'Bob Jones',
+      email: 'bob@example.com',
+    });
     await app.get(UsersService).remove(deleted.id, user.id);
 
     for (const body of [
-      { username: user.username, password: 'WrongPassword123' },
-      { username: 'nobody', password: user.password },
-      { username: deleted.username, password: deleted.password },
+      { email: user.email, password: 'WrongPassword123' },
+      { email: 'nobody@example.com', password: user.password },
+      { email: deleted.email, password: deleted.password },
     ]) {
       const response = await request(app.getHttpServer())
         .post('/api/v1/auth/login')
@@ -98,10 +116,14 @@ describe('Auth API (e2e)', () => {
     }
   });
 
-  it('rejects an invalid login body', () => {
-    return request(app.getHttpServer())
+  it('rejects an invalid login body', async () => {
+    await request(app.getHttpServer())
       .post('/api/v1/auth/login')
-      .send({ username: '', password: '' })
+      .send({ email: '', password: '' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'not-an-email', password: 'CorrectHorseBatteryStaple' })
       .expect(400);
   });
 
@@ -133,7 +155,8 @@ describe('Auth API (e2e)', () => {
     const jwt = app.get(JwtService);
     const payload = {
       sub: user.id,
-      username: user.username,
+      email: user.email,
+      fullName: user.fullName,
       role: user.role,
       pwdChangeRequired: false,
     };
@@ -163,13 +186,13 @@ describe('Auth API (e2e)', () => {
 
   it('requires the admin role for user administration', async () => {
     const user = await seedUser(app);
-    const token = await loginAs(app, user.username, user.password);
+    const token = await loginAs(app, user.email, user.password);
 
     const response = await request(app.getHttpServer())
       .post('/api/v1/users')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        username: 'newuser',
+        fullName: 'New User',
         email: 'newuser@example.com',
         password: 'AnotherCorrectHorseBattery',
         role: Role.User,
@@ -183,16 +206,17 @@ describe('Auth API (e2e)', () => {
 
   it('allows an admin to create a user', async () => {
     const admin = await seedUser(app, {
-      username: 'admin',
+      fullName: 'Admin User',
+      email: 'admin@example.com',
       role: Role.Admin,
     });
-    const token = await loginAs(app, admin.username, admin.password);
+    const token = await loginAs(app, admin.email, admin.password);
 
     await request(app.getHttpServer())
       .post('/api/v1/users')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        username: 'newuser',
+        fullName: 'New User',
         email: 'newuser@example.com',
         password: 'AnotherCorrectHorseBattery',
         role: Role.User,
@@ -201,12 +225,17 @@ describe('Auth API (e2e)', () => {
   });
 
   it('restricts users who must change their password to profile and password routes', async () => {
-    await seedUser(app, { username: 'admin', role: Role.Admin });
+    await seedUser(app, {
+      fullName: 'Admin User',
+      email: 'admin@example.com',
+      role: Role.Admin,
+    });
     const user = await seedUser(app, {
-      username: 'bob',
+      fullName: 'Bob Jones',
+      email: 'bob@example.com',
       mustChangePassword: true,
     });
-    const token = await loginAs(app, user.username, user.password);
+    const token = await loginAs(app, user.email, user.password);
 
     await request(app.getHttpServer())
       .get('/api/v1/users/me')
@@ -231,7 +260,7 @@ describe('Auth API (e2e)', () => {
 
     const freshToken = await loginAs(
       app,
-      user.username,
+      user.email,
       'AnotherCorrectHorseBattery',
     );
     await request(app.getHttpServer())
@@ -242,7 +271,7 @@ describe('Auth API (e2e)', () => {
 
   it('returns forbidden with a correlation ID for admin-only routes', async () => {
     const user = await seedUser(app);
-    const token = await loginAs(app, user.username, user.password);
+    const token = await loginAs(app, user.email, user.password);
 
     const response = await request(app.getHttpServer())
       .delete(`/api/v1/users/${user.id}`)

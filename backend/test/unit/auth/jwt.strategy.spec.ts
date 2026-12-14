@@ -15,13 +15,15 @@ describe('JwtStrategy.validate', () => {
     expect(
       strategy.validate({
         sub: USER_ID,
-        username: 'alice',
+        email: 'alice@example.com',
+        fullName: 'Alice Smith',
         role: Role.Admin,
         pwdChangeRequired: true,
       }),
     ).toEqual({
       userId: USER_ID,
-      username: 'alice',
+      email: 'alice@example.com',
+      fullName: 'Alice Smith',
       role: Role.Admin,
       mustChangePassword: true,
     });
@@ -33,20 +35,36 @@ describe('JwtStrategy.validate', () => {
       'not-an-object',
       {
         sub: 'not-a-uuid',
-        username: 'alice',
+        email: 'alice@example.com',
+        fullName: 'Alice Smith',
         role: Role.User,
         pwdChangeRequired: false,
       },
-      { sub: USER_ID, username: '', role: Role.User, pwdChangeRequired: false },
       {
         sub: USER_ID,
-        username: 'alice',
+        email: '',
+        fullName: 'Alice Smith',
+        role: Role.User,
+        pwdChangeRequired: false,
+      },
+      {
+        sub: USER_ID,
+        email: 'alice@example.com',
+        fullName: '',
+        role: Role.User,
+        pwdChangeRequired: false,
+      },
+      {
+        sub: USER_ID,
+        email: 'alice@example.com',
+        fullName: 'Alice Smith',
         role: 'owner',
         pwdChangeRequired: false,
       },
       {
         sub: USER_ID,
-        username: 'alice',
+        email: 'alice@example.com',
+        fullName: 'Alice Smith',
         role: Role.User,
         pwdChangeRequired: 'false',
       },

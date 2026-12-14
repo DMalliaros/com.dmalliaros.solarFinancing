@@ -24,7 +24,7 @@ class StubAuthProvider extends AuthProvider {
 
 const USER: AuthenticatedUser = {
   id: '3f0f4c2a-7b1d-4f3e-9a8b-1c2d3e4f5a6b',
-  username: 'alice',
+  fullName: 'Alice Smith',
   email: 'alice@example.com',
   role: Role.Admin,
   mustChangePassword: true,
@@ -61,12 +61,12 @@ describe('AuthServiceImpl', () => {
     provider.result = USER;
 
     const result = await service.login({
-      username: 'Alice',
+      email: 'Alice@Example.com',
       password: 'CorrectHorseBatteryStaple',
     });
 
     expect(provider.calls).toEqual([
-      { username: 'Alice', password: 'CorrectHorseBatteryStaple' },
+      { email: 'Alice@Example.com', password: 'CorrectHorseBatteryStaple' },
     ]);
     expect(result).toMatchObject({
       tokenType: 'Bearer',
@@ -85,7 +85,8 @@ describe('AuthServiceImpl', () => {
 
     expect(payload).toMatchObject({
       sub: USER.id,
-      username: USER.username,
+      email: USER.email,
+      fullName: USER.fullName,
       role: Role.Admin,
       pwdChangeRequired: true,
       iss: 'scaffolding-api-staging',
@@ -99,10 +100,16 @@ describe('AuthServiceImpl', () => {
     provider.result = null;
 
     await expect(
-      service.login({ username: 'nobody', password: 'WrongPassword123' }),
+      service.login({
+        email: 'nobody@example.com',
+        password: 'WrongPassword123',
+      }),
     ).rejects.toBeInstanceOf(UnauthorizedException);
     await expect(
-      service.login({ username: 'nobody', password: 'WrongPassword123' }),
+      service.login({
+        email: 'nobody@example.com',
+        password: 'WrongPassword123',
+      }),
     ).rejects.toThrow('Invalid credentials');
   });
 });
